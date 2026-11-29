@@ -184,6 +184,13 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
 .gap-box { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; }
 .gap-box b { font-family: var(--serif); font-size: 17px; font-weight: 600; }
 .gap-box .tags { margin: 8px 0; }
+.scorecard { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+.sc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.verdict { font: 600 12.5px var(--sans); border-radius: 999px; padding: 3px 12px; background: var(--accent); color: var(--accent-ink); }
+.verdict.v-partial, .verdict.v-limited { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+.scorecard ul { margin: 6px 0 12px; padding-left: 18px; color: var(--ink-2); }
+.mcp-card { margin: 18px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.mcp-card code { display: block; font: 500 12.5px var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; overflow-x: auto; white-space: nowrap; }
 .fine { color: var(--ink-3); font-size: 13px; }
 
 /* Project detail */
@@ -422,7 +429,8 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
 <script>
 /* Agent server (LangGraph backend on Render). If it is unreachable, typed questions fall back to the built-in
    keyword answers. Set it to "" to turn the live agent off. */
-const AGENT_API = ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8800" : "https://yogesh-portfolio-agent.onrender.com";
+const PROD_API = "https://yogesh-portfolio-agent.onrender.com";
+const AGENT_API = ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8800" : PROD_API;
 
 const PROFILE = {
   email: "yogesh.joshi1024@gmail.com",
@@ -934,15 +942,17 @@ const askAgent = async (text, shown = text) => {
   if (location.hash && location.hash !== "#/") location.hash = "#/";
   $("hero").hidden = true;
   addMessage("you", `<p>${esc(shown)}</p>`);
+  document.querySelectorAll("#thread .follow.fq").forEach(n => n.remove());
   const body = addMessage("bot", `<div class="typing"><span></span><span></span><span></span></div>`).querySelector(".bubble");
-  let answer = "", got = false;
+  let answer = "", got = false, chips = [];
   const paint = status => {
-    body.innerHTML = `<div class="who">Yogesh's agent</div>${answer ? md(answer) : `<div class="typing"><span></span><span></span><span></span></div>`}${status ? `<p class="fine">${esc(status)}…</p>` : ""}`;
+    body.innerHTML = `<div class="who">Yogesh's agent</div>${answer ? md(answer) : `<div class="typing"><span></span><span></span><span></span></div>`}${status ? `<p class="fine">${esc(status)}…</p>` : ""}`
+      + (chips.length ? `<div class="follow fq">${chips.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "");
     $("scroll").scrollTop = $("scroll").scrollHeight;
   };
   try {
     const res = await fetch(`${AGENT_API}/chat`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, thread_id: agentThread }), signal: AbortSignal.timeout(60000) });
+      body: JSON.stringify({ message: text, thread_id: agentThread, persona }), signal: AbortSignal.timeout(60000) });
     if (res.status === 429) { answer = (await res.json().catch(() => ({}))).detail || "Too many messages. Please try again in a few minutes."; got = true; paint(); return; }
     if (!res.ok || !res.body) throw new Error("bad status");
     const reader = res.body.getReader(), dec = new TextDecoder();
@@ -959,6 +969,11 @@ const askAgent = async (text, shown = text) => {
         const d = JSON.parse(data);
         if (ev === "tool") paint(d.label);
         else if (ev === "token") { answer += d.text; got = true; paint(); }
+        else if (ev === "extras") {
+          chips = (d.followups || []).filter(q => typeof q === "string").slice(0, 3);
+          if (d.spotlight && PROJECTS[d.spotlight]) setSpotlight(d.spotlight);
+          paint();
+        }
         else if (ev === "error") throw new Error(d.message);
       }
     }
@@ -1008,7 +1023,7 @@ const VIEWS = {
     <h1 class="view-title">Your next challenge.<br><em>My experience.</em></h1>
     <p class="lede">Paste a role and see where my published experience lines up, with evidence from real projects.</p>
     <div class="fit-form">
-      <label for="jd">Job description <small>Compared in your browser. Nothing is sent anywhere.</small></label>
+      <label for="jd">Job description <small>The basic comparison runs in your browser. Text is sent only if you ask for the AI scorecard.</small></label>
       <textarea class="jd" id="jd" placeholder="Paste the role, responsibilities and technical requirements…"></textarea>
       <div class="fit-row"><small id="jd-hint">Add at least 30 characters. This is a keyword comparison, not a hiring recommendation.</small>
         <button class="primary" id="fit-go" data-action="match" disabled>Explore the fit ↗</button></div>
@@ -1068,12 +1083,20 @@ const VIEWS = {
 
   colophon: () => `<div class="eyebrow">Built with intention</div>
     <h1 class="view-title">About this site.</h1>
-    <p class="lede">A portfolio you can talk to. Every answer is written in advance from my published experience, so nothing is invented on the fly.</p>
+    <p class="lede">A portfolio you can talk to. The quick-question chips show answers I wrote in advance. Questions you type are answered by an AI agent that only reads my published portfolio.</p>
     <ul style="color:var(--ink-2)">
       <li>One static HTML file: no framework, no tracking, no cookies.</li>
-      <li>The job-fit explorer runs entirely in your browser; pasted text never leaves it.</li>
+      <li>The agent is built with LangGraph and runs on my own server. What you type there is sent to it, and conversations may be logged to help me improve the answers.</li>
+      <li>The basic job-fit comparison runs in your browser. Text leaves it only if you ask for the AI scorecard.</li>
       <li>Three visual styles, light and dark, and a layout that works on phones.</li>
     </ul>
+    <div class="mcp-card">
+      <b>Connect your own AI assistant</b>
+      <p class="fine" style="margin:4px 0 0">This portfolio is also an MCP server, so tools like Claude can query my experience directly: work history, measured results, system designs and job matching. Read-only, public data.</p>
+      <code>${PROD_API}/mcp</code>
+      <code>claude mcp add --transport http yogesh-portfolio ${PROD_API}/mcp</code>
+      <div class="follow"><button data-copy-text="${PROD_API}/mcp">Copy server URL</button><button data-copy-text="claude mcp add --transport http yogesh-portfolio ${PROD_API}/mcp">Copy Claude Code command</button></div>
+    </div>
     ${follow(["Ask my agent", "#/"], ["Selected work", "#/work"])}`
 };
 
@@ -1152,6 +1175,22 @@ const matchJobDescription = raw => {
     ${follow(["See the evidence in selected work", "#/work"], ["Get in touch", "contact"])}`;
 };
 
+/* ---------- AI scorecard (structured report from the agent's /fit endpoint) ---------- */
+const VERDICT = { strong: "Strong fit", good: "Good fit", partial: "Partial fit", limited: "Limited overlap" };
+const proofLinks = ev => ev.length ? ev.filter(e => String(e.link).startsWith("#/")).map(e => `<a href="${esc(e.link)}">${esc(e.label)}</a>`).join(", ") : "Listed in skills";
+const fitCard = r => {
+  const v = VERDICT[r.verdict] ? r.verdict : "partial";
+  return `<div class="scorecard">
+    <div class="sc-head"><span class="verdict v-${v}">${VERDICT[v]}</span>${r.years_requested ? `<span class="fine">Role asks ${r.years_requested}+ years · I have 11+</span>` : ""}</div>
+    <p>${esc(r.summary || "")}</p>
+    ${r.matched.length ? `<div class="checks">${r.matched.map(m => `<div class="check"><b>${esc(m.skill)}</b><span>Evidence: ${proofLinks(m.evidence)}</span></div>`).join("")}</div>` : ""}
+    ${r.gaps.length ? `<div class="gap-box"><b>Worth a conversation</b><p class="fine" style="margin:4px 0 0">Named in the role but not specifically documented in my résumé:</p><div class="tags">${r.gaps.map(g => `<span>${esc(g)}</span>`).join("")}</div></div>` : ""}
+    ${r.talking_points.length ? `<p style="margin:16px 0 0"><b>Most relevant results</b></p><ul>${r.talking_points.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+    <p class="fine" style="margin:12px 0 0">Written by the agent from my published portfolio. A keyword-based comparison, not a hiring decision.</p>
+    ${follow(["Ask the agent about this role", "#/"], ["Get in touch", "contact"])}
+  </div>`;
+};
+
 /* ---------- Right panel ---------- */
 const setSpotlight = key => {
   spotlight = key;
@@ -1205,6 +1244,10 @@ const route = () => {
 
 /* ---------- Events ---------- */
 document.addEventListener("click", e => {
+  const fq = e.target.closest("[data-q]");
+  if (fq) { askAgent(fq.dataset.q); return; }
+  const ct = e.target.closest("[data-copy-text]");
+  if (ct) { copy(ct.dataset.copyText, "Copied"); return; }
   const ask = e.target.closest("[data-ask]");
   if (ask) { const k = ask.dataset.ask; respond(k, LABELS[k] || `Tell me about ${PROJECTS[k]?.name || k}.`); return; }
   const go = e.target.closest("[data-go]");
@@ -1226,10 +1269,23 @@ document.addEventListener("click", e => {
   if (action === "new") { $("thread").innerHTML = ""; $("hero").hidden = false; location.hash = "#/"; setSpotlight("qualys"); newAgentThread(); }
   if (action === "match") {
     $("fit-result").innerHTML = matchJobDescription($("jd").value) + (AGENT_API
-      ? `<div class="follow"><button data-action="agent-fit">Get an AI read from the agent ↗</button></div><p class="fine">This sends the job description text to my agent server.</p>` : "");
+      ? `<div class="follow"><button data-action="agent-fit">Get an AI scorecard ↗</button></div><p class="fine">The comparison above stays in your browser. The scorecard sends the job description text to my agent server.</p><div id="fit-ai"></div>` : "");
     $("fit-result").scrollIntoView({ behavior: "smooth" });
   }
-  if (action === "agent-fit") { const jd = $("jd").value.trim().slice(0, 3500); askAgent(`Evaluate how well Yogesh fits this role, using the job description below.\n\n${jd}`, `Job description pasted (${jd.length} characters). How well does Yogesh fit?`); }
+  if (action === "agent-fit") {
+    const out = $("fit-ai"), jd = $("jd").value.trim().slice(0, 3500);
+    out.innerHTML = `<p class="fine">Reading the role against my portfolio…</p>`;
+    const fail = msg => Object.assign(new Error(msg), { user: true });
+    fetch(`${AGENT_API}/fit`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ job_description: jd }), signal: AbortSignal.timeout(60000) })
+      .then(async res => {
+        if (res.status === 429) throw fail((await res.json().catch(() => ({}))).detail || "Too many requests. Please try again in a few minutes.");
+        if (!res.ok) throw fail("The scorecard hit a problem. The comparison above still works.");
+        return res.json();
+      })
+      .then(r => { out.innerHTML = fitCard(r); })
+      .catch(err => { out.innerHTML = `<p class="fine">${esc(err.user ? err.message : "The agent is unavailable right now. The comparison above still works.")}</p>`; });
+  }
 });
 document.addEventListener("input", e => {
   if (e.target.id === "jd") $("fit-go").disabled = e.target.value.trim().length < 30;
