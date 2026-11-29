@@ -411,7 +411,7 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
         <input id="input" autocomplete="off" placeholder="Ask me anything about my work…" aria-label="Ask a question">
         <button class="send" aria-label="Send question">↑</button>
       </form>
-      <div class="foot"><span>Local portfolio guide · curated answers from my published experience</span><a href="#/colophon">Built with intention ↗</a></div>
+      <div class="foot"><span id="foot-note">Local portfolio guide · curated answers from my published experience</span><a href="#/colophon">Built with intention ↗</a></div>
     </div>
   </main>
 
@@ -420,6 +420,10 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
 <div class="toast" id="toast"></div>
 
 <script>
+/* Agent server (LangGraph backend on Render). If it is unreachable, typed questions fall back to the built-in
+   keyword answers. Set it to "" to turn the live agent off. */
+const AGENT_API = ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8800" : "https://yogesh-portfolio-agent.onrender.com";
+
 const PROFILE = {
   email: "yogesh.joshi1024@gmail.com",
   linkedin: "https://www.linkedin.com/in/yogeshjoshisoftwareengineer"
@@ -902,6 +906,70 @@ const respond = (key, question) => {
 };
 const detectIntent = text => (INTENTS.find(([, re]) => re.test(text.toLowerCase())) || ["fallback"])[0];
 
+/* ---------- Live agent (LangGraph backend) ---------- */
+let agentThread = "";
+const newAgentThread = () => { agentThread = (crypto.randomUUID && crypto.randomUUID()) || `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`; };
+newAgentThread();
+if (AGENT_API) $("foot-note").textContent = "AI portfolio agent · answers come from my published experience · questions you type are sent to my agent server";
+
+/* Minimal, safe markdown: **bold**, bullet lists and links (only #/ routes, https and mailto). */
+const md = s => {
+  const inline = t => t
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => /^(#\/[\w\/-]*|https:\/\/\S+|mailto:\S+)$/.test(url)
+      ? `<a href="${url}"${url[0] === "#" ? "" : ' target="_blank" rel="noopener"'}>${label}</a>` : label)
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  let html = "", inList = false, para = [];
+  const flush = () => { if (para.length) { html += `<p>${para.join("<br>")}</p>`; para = []; } };
+  esc(s).split("\n").forEach(line => {
+    const li = line.match(/^\s*[-*] (.*)/);
+    if (li) { flush(); if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inline(li[1])}</li>`; return; }
+    if (inList) { html += "</ul>"; inList = false; }
+    if (line.trim()) para.push(inline(line)); else flush();
+  });
+  flush();
+  return html + (inList ? "</ul>" : "");
+};
+
+const askAgent = async (text, shown = text) => {
+  if (location.hash && location.hash !== "#/") location.hash = "#/";
+  $("hero").hidden = true;
+  addMessage("you", `<p>${esc(shown)}</p>`);
+  const body = addMessage("bot", `<div class="typing"><span></span><span></span><span></span></div>`).querySelector(".bubble");
+  let answer = "", got = false;
+  const paint = status => {
+    body.innerHTML = `<div class="who">Yogesh's agent</div>${answer ? md(answer) : `<div class="typing"><span></span><span></span><span></span></div>`}${status ? `<p class="fine">${esc(status)}…</p>` : ""}`;
+    $("scroll").scrollTop = $("scroll").scrollHeight;
+  };
+  try {
+    const res = await fetch(`${AGENT_API}/chat`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, thread_id: agentThread }), signal: AbortSignal.timeout(60000) });
+    if (res.status === 429) { answer = (await res.json().catch(() => ({}))).detail || "Too many messages. Please try again in a few minutes."; got = true; paint(); return; }
+    if (!res.ok || !res.body) throw new Error("bad status");
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split("\n\n");
+      buf = parts.pop();
+      for (const part of parts) {
+        const ev = /^event: (\w+)/m.exec(part)?.[1], data = /^data: (.*)$/m.exec(part)?.[1];
+        if (!ev || !data) continue;
+        const d = JSON.parse(data);
+        if (ev === "tool") paint(d.label);
+        else if (ev === "token") { answer += d.text; got = true; paint(); }
+        else if (ev === "error") throw new Error(d.message);
+      }
+    }
+    if (!got) throw new Error("empty reply");
+    paint();
+  } catch {
+    if (got) { answer += "\n\n(The connection dropped. Ask again to continue.)"; paint(); }
+    else body.innerHTML = `<div class="who">Yogesh's agent</div>${(ANSWERS[detectIntent(text)] || ANSWERS.fallback)()}`;
+  }
+};
+
 /* ---------- Views ---------- */
 const VIEWS = {
   work: () => `<div class="eyebrow">Selected work / real-world systems</div>
@@ -1155,8 +1223,13 @@ document.addEventListener("click", e => {
   const cp = e.target.closest("[data-copy-project]");
   if (cp) { copy(`${location.href.split("#")[0]}#/work/${cp.dataset.copyProject}`, "Project link copied"); return; }
   const action = e.target.closest("[data-action]")?.dataset.action;
-  if (action === "new") { $("thread").innerHTML = ""; $("hero").hidden = false; location.hash = "#/"; setSpotlight("qualys"); }
-  if (action === "match") { $("fit-result").innerHTML = matchJobDescription($("jd").value); $("fit-result").scrollIntoView({ behavior: "smooth" }); }
+  if (action === "new") { $("thread").innerHTML = ""; $("hero").hidden = false; location.hash = "#/"; setSpotlight("qualys"); newAgentThread(); }
+  if (action === "match") {
+    $("fit-result").innerHTML = matchJobDescription($("jd").value) + (AGENT_API
+      ? `<div class="follow"><button data-action="agent-fit">Get an AI read from the agent ↗</button></div><p class="fine">This sends the job description text to my agent server.</p>` : "");
+    $("fit-result").scrollIntoView({ behavior: "smooth" });
+  }
+  if (action === "agent-fit") { const jd = $("jd").value.trim().slice(0, 3500); askAgent(`Evaluate how well Yogesh fits this role, using the job description below.\n\n${jd}`, `Job description pasted (${jd.length} characters). How well does Yogesh fit?`); }
 });
 document.addEventListener("input", e => {
   if (e.target.id === "jd") $("fit-go").disabled = e.target.value.trim().length < 30;
@@ -1166,7 +1239,7 @@ $("composer").addEventListener("submit", e => {
   const text = $("input").value.trim();
   if (!text) return;
   $("input").value = "";
-  respond(detectIntent(text), text);
+  if (AGENT_API) askAgent(text); else respond(detectIntent(text), text);
 });
 $("menu").addEventListener("click", () => $("side").classList.toggle("open"));
 
