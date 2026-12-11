@@ -133,6 +133,10 @@ a { color: var(--accent); }
 .follow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .follow button, .follow a { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 13px; text-decoration: none; color: var(--ink); }
 .follow button:hover, .follow a:hover { border-color: var(--accent); color: var(--accent); }
+.rate { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.rate .fine { margin: 0; }
+.rate button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 2px 10px; font-size: 14px; cursor: pointer; }
+.rate button:hover { border-color: var(--accent); }
 .typing span { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--ink-3); animation: blink 1s infinite; }
 .typing span:nth-child(2) { animation-delay: .15s; } .typing span:nth-child(3) { animation-delay: .3s; }
 @keyframes blink { 50% { opacity: .25; } }
@@ -952,10 +956,17 @@ const respond = (key, question) => {
 const detectIntent = text => (INTENTS.find(([, re]) => re.test(text.toLowerCase())) || ["fallback"])[0];
 
 /* ---------- Live agent (LangGraph backend) ---------- */
-let agentThread = "";
-const newAgentThread = () => { agentThread = (crypto.randomUUID && crypto.randomUUID()) || `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`; };
-newAgentThread();
-if (AGENT_API) $("foot-note").textContent = "AI portfolio agent · answers come from my published experience · questions you type are sent to my agent server";
+let agentThread = "", agentLog = [];
+const CHAT_KEY = "yj-chat";
+const saveChat = () => { try { localStorage.setItem(CHAT_KEY, JSON.stringify({ thread: agentThread, log: agentLog.slice(-20) })); } catch {} };
+const makeThreadId = () => (crypto.randomUUID && crypto.randomUUID()) || `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+const newAgentThread = () => {  // "New exploration": a fresh thread, and the saved chat is forgotten
+  agentThread = makeThreadId();
+  agentLog = [];
+  try { localStorage.removeItem(CHAT_KEY); } catch {}
+};
+agentThread = makeThreadId();  // a saved chat, if any, replaces this further down
+if (AGENT_API) $("foot-note").textContent = "AI portfolio agent · answers come from my published experience · questions you type are sent to my agent server, kept in this browser so a refresh resumes the chat, and logged for quality checks";
 
 /* Minimal, safe markdown: **bold**, bullet lists and links (only #/ routes, https and mailto). */
 const md = s => {
@@ -981,15 +992,26 @@ const askAgent = async (text, shown = text) => {
   addMessage("you", `<p>${esc(shown)}</p>`);
   document.querySelectorAll("#thread .follow.fq").forEach(n => n.remove());
   const body = addMessage("bot", `<div class="typing"><span></span><span></span><span></span></div>`).querySelector(".bubble");
-  let answer = "", got = false, chips = [];
+  let answer = "", got = false, chips = [], runId = "", rated = "";
   const paint = status => {
     body.innerHTML = `<div class="who">Yogesh's agent</div>${answer ? md(answer) : `<div class="typing"><span></span><span></span><span></span></div>`}${status ? `<p class="fine">${esc(status)}…</p>` : ""}`
+      + (runId ? `<div class="rate">${rated ? `<span class="fine">Thanks for the feedback.</span>`
+        : `<span class="fine">Was this helpful?</span><button data-rate="up" aria-label="Helpful">👍</button><button data-rate="down" aria-label="Not helpful">👎</button>`}</div>` : "")
       + (chips.length ? `<div class="follow fq">${chips.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "");
     $("scroll").scrollTop = $("scroll").scrollHeight;
   };
+  body.addEventListener("click", async e => {
+    const btn = e.target.closest("[data-rate]");
+    if (!btn || rated || !runId) return;
+    rated = btn.dataset.rate;
+    paint();
+    fetch(`${AGENT_API}/feedback`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run_id: runId, rating: rated }) }).catch(() => {});
+  });
+  const history = agentLog.slice(-8);  // lets the server resume this chat if it has forgotten it (restart or sleep)
   try {
     const res = await fetch(`${AGENT_API}/chat`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, thread_id: agentThread, persona }), signal: AbortSignal.timeout(60000) });
+      body: JSON.stringify({ message: text, thread_id: agentThread, persona, history }), signal: AbortSignal.timeout(60000) });
     if (res.status === 429) { answer = (await res.json().catch(() => ({}))).detail || "Too many messages. Please try again in a few minutes."; got = true; paint(); return; }
     if (!res.ok || !res.body) throw new Error("bad status");
     const reader = res.body.getReader(), dec = new TextDecoder();
@@ -1011,16 +1033,33 @@ const askAgent = async (text, shown = text) => {
           if (d.spotlight && PROJECTS[d.spotlight]) setSpotlight(d.spotlight);
           paint();
         }
+        else if (ev === "done") { if (typeof d.run_id === "string") runId = d.run_id; }
         else if (ev === "error") throw new Error(d.message);
       }
     }
     if (!got) throw new Error("empty reply");
+    agentLog.push({ role: "user", content: text }, { role: "assistant", content: answer });
+    saveChat();
     paint();
   } catch {
     if (got) { answer += "\n\n(The connection dropped. Ask again to continue.)"; paint(); }
     else body.innerHTML = `<div class="who">Yogesh's agent</div>${(ANSWERS[detectIntent(text)] || ANSWERS.fallback)()}`;
   }
 };
+
+/* Resume the last live-agent chat after a refresh (stored only in this browser). */
+(() => {
+  if (!AGENT_API) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHAT_KEY) || "null");
+    if (!saved || !/^[A-Za-z0-9-]{8,64}$/.test(saved.thread || "") || !Array.isArray(saved.log) || !saved.log.length) return;
+    agentThread = saved.thread;
+    agentLog = saved.log.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string");
+    if (!agentLog.length) return;
+    $("hero").hidden = true;
+    agentLog.forEach(m => addMessage(m.role === "user" ? "you" : "bot", m.role === "user" ? `<p>${esc(m.content)}</p>` : md(m.content)));
+  } catch {}
+})();
 
 /* ---------- Views ---------- */
 const VIEWS = {
