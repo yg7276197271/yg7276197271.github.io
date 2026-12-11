@@ -281,6 +281,18 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
 .dsa-line { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
 .dsa-line b { font: 600 17px var(--serif); }
 .dsa-line .tags { flex: 1 1 100%; }
+.method { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; }
+.method div { flex: 1; min-width: 118px; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; color: var(--ink-2); }
+.method b { display: block; color: var(--ink); font-size: 13.5px; }
+.blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.blk { text-align: left; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 13.5px; cursor: pointer; color: var(--ink); }
+.blk small { display: block; color: var(--ink-3); font-size: 12px; }
+.blk.prod { border-left-color: var(--accent); }
+.blk.hit { background: var(--accent-soft); }
+.blk.dim { opacity: .4; }
+.blk.sel { outline: 2px solid var(--accent); }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills .chip.on { background: var(--accent); color: var(--accent-ink); }
 .credits { color: var(--ink-3); font-size: 13.5px; margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--line); }
 .credits b { color: var(--ink-2); font-weight: 500; }
 .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
@@ -572,7 +584,7 @@ const HLD = {
     link: null
   },
   whatsapp: {
-    name: "WhatsApp", like: "Chat messaging", src: "whatsapp",
+    name: "WhatsApp", like: "Chat messaging", src: "whatsapp", depth: "deep",
     scale: "Billions of users · groups up to 100 · offline delivery for 30 days",
     summary: "Real-time delivery over WebSockets, messages that wait for offline users, and routing across many chat servers.",
     tags: ["WebSocket", "Redis Pub/Sub", "DynamoDB", "S3", "Push"],
@@ -587,7 +599,7 @@ const HLD = {
     link: null
   },
   instagram: {
-    name: "Instagram", like: "Photo & video sharing", src: "instagram",
+    name: "Instagram", like: "Photo & video sharing", src: "instagram", depth: "deep",
     scale: "500M daily users · photos up to 8 MB, videos up to 4 GB · feed under 500 ms",
     summary: "Precomputed feeds for fast reads, chunked uploads straight to storage, and a CDN that serves media close to the viewer.",
     tags: ["DynamoDB", "Redis", "S3 multipart", "CDN", "Fan-out"],
@@ -745,6 +757,28 @@ const SKILL_LABEL = { "ci/cd": "CI/CD", "aws": "AWS", "s3": "S3", "jwt": "JWT", 
   "graphql": "GraphQL", "gcp": "GCP", "mongodb": "MongoDB", "postgresql": "PostgreSQL", "node.js": "Node.js", "c#": "C#", ".net": ".NET", "rabbitmq": "RabbitMQ",
   "cdn": "CDN", "sse": "SSE", "junit": "JUnit", "websocket": "WebSocket", "websockets": "WebSockets", "lld": "LLD", "resilience4j": "Resilience4j" };
 
+/* Building blocks: t = "prod" (used in production work) or "study" (studied, not used in production). */
+const BLOCKS = [
+  { k: "cache", n: "Caching", t: "prod", e: "Qualys: Caffeine in-process plus Redis shared, with per-type expiry.", r: "Read APIs from about 450 ms to about 90 ms." },
+  { k: "ratelimit", n: "Rate limiting", t: "prod", e: "Used in my production work.", r: "I can walk through the specifics in conversation." },
+  { k: "consistency", n: "Consistency", t: "prod", e: "Used in my production work.", r: "I can walk through the specifics in conversation." },
+  { k: "queue", n: "Queues and streams", t: "prod", e: "Qualys: replaced synchronous REST between services with Kafka messaging.", r: "2.5× throughput and fewer cascading outages." },
+  { k: "idem", n: "Idempotency and reconciliation", t: "prod", e: "FIS: idempotency keys and reconciliation checks on Kafka transactions.", r: "About $25K a month of manual reconciliation removed." },
+  { k: "search", n: "Search and indexing", t: "prod", e: "Qualys: Elasticsearch plus an inverted bitmap index over millions of records.", r: "Search from ~3 s to under 500 ms; filters from ~8 s to under 300 ms." },
+  { k: "sec", n: "Security and secrets", t: "prod", e: "Citibank: OAuth2/JWT on 40+ endpoints, credentials moved to Vault.", r: "Secret audit findings from 6 to 0." },
+  { k: "data", n: "Data-layer performance", t: "prod", e: "FIS: async processing, connection pooling and back-pressure.", r: "Transaction latency from 1.8 s to 650 ms." },
+  { k: "sched", n: "Scheduling and batch", t: "prod", e: "TCS: Quartz-scheduled NEFT, IMPS and settlement workflows.", r: "On-time settlement from 75% to 96%." },
+  { k: "shard", n: "Sharding and consistent hashing", t: "study", e: "Studied through system-design practice, not used in production.", r: "I can explain the approach and the trade-offs." },
+  { k: "resil", n: "Resilience patterns", t: "study", e: "Studied: circuit breaker, retry and bulkhead.", r: "I can explain the approach and the trade-offs." }
+];
+const BLOCK_PROBLEMS = {
+  "Notification service": ["queue", "idem", "sched", "ratelimit", "data"],
+  "File sync like Dropbox": ["queue", "idem", "consistency", "shard", "sec"],
+  "Search autocomplete": ["search", "cache", "shard"],
+  "Checkout and orders": ["idem", "queue", "data", "consistency", "sec"],
+  "API gateway with throttling": ["ratelimit", "resil", "cache", "sec"]
+};
+
 let persona = "visitor";
 let spotlight = "qualys";
 
@@ -830,14 +864,17 @@ const ANSWERS = {
   fallback: () => `<p>I don't have a curated answer for that yet. Here's what I can tell you about:</p>
     ${follow(["60-second intro", "intro"], ["Selected work", "work"], ["Architecture", "architecture"], ["Leadership", "leadership"], ["Skills", "skills"], ["Contact", "contact"])}`
 };
-ANSWERS.lab = () => `<p>Outside the day job I practise design end to end. My lab has:</p>
+ANSWERS.lab = () => {
+  const deep = Object.entries(HLD).filter(([, d]) => d.depth === "deep");
+  return `<p>Outside the day job I practise design, and I'm upfront about how deep each part goes:</p>
     <ul>
-      <li><b>${Object.keys(HLD).length} system designs</b>: ${Object.values(HLD).map(d => d.name).join(", ")}, each with the trade-offs I weighed.</li>
-      <li><b>${LLD.length} low-level designs</b> covering ${PATTERNS.length} design patterns, plus my own LRU/LFU cache and concurrency code.</li>
-      <li><b>228 revision topics</b> across Java, Spring, Kafka, design and platform, written up in my <a href="${DSA.notes}" target="_blank" rel="noopener">notes repo</a>.</li>
+      <li><b>${deep.length} designs I can defend end to end</b>: ${deep.map(([, d]) => d.name).join(" and ")}, with the trade-offs I weighed.</li>
+      <li><b>Building blocks used in production</b>: ${BLOCKS.filter(b => b.t === "prod").map(b => b.n.toLowerCase()).join(", ")}. Studied but not used in production: ${BLOCKS.filter(b => b.t === "study").map(b => b.n.toLowerCase()).join(", ")}.</li>
+      <li><b>Study notes</b>: more designs, low-level problems, patterns and 228 revision topics in my <a href="${DSA.notes}" target="_blank" rel="noopener">notes repo</a>. They are my study notes, not a claim of expertise.</li>
       <li><b>DSA</b>: ${DSA.solved} problems coded in Java, from DP and graphs to greedy and trees.</li>
     </ul>
-    ${follow(...Object.entries(HLD).slice(0, 3).map(([k, d]) => [d.name, `#/lab/${k}`]), ["Open the lab", "#/lab"])}`;
+    ${follow(...deep.map(([k, d]) => [d.name, `#/lab/${k}`]), ["Open the lab", "#/lab"])}`;
+};
 ANSWERS.dsa = () => `<p>I've coded <span class="metric">${DSA.solved} problems</span> in Java, following Striver's sheets pattern by pattern:</p>
     <ul>${DSA.breakdown.map(([t, d]) => `<li><b>${t}:</b> ${d}</li>`).join("")}</ul>
     <p>For DP I write each problem three ways, recursion, then memoization, then tabulation, so I can explain where the speed-up comes from.</p>
@@ -1045,39 +1082,44 @@ const VIEWS = {
         <div class="post-foot"><span>From real project work</span><button data-share="${n.id}">Share ↗</button></div>
       </article>`).join("")}</div>`,
 
-  lab: () => `<div class="eyebrow">The lab / practice beyond the day job</div>
+  lab: () => `<div class="eyebrow">The lab / how I think</div>
     <h1 class="view-title">How I think,<br><em>on a whiteboard.</em></h1>
-    <p class="lede">System designs I've worked through end to end, low-level designs I've practised, and the ground I've covered in DSA. The summaries and diagrams are my own, practised with Hello Interview's problem breakdowns.</p>
+    <p class="lede">Not a syllabus. A method I apply to any new problem, the designs I can defend end to end, and the building blocks I have run in production.</p>
+    <div class="method"><div><b>1 · Requirements</b>Functional and non-functional</div><div><b>2 · Core entities</b>The main nouns</div><div><b>3 · API</b>The contract</div><div><b>4 · High-level design</b>One endpoint at a time</div><div><b>5 · Deep dives</b>Bottlenecks, trade-offs</div></div>
+    <p class="fine" style="margin:8px 0 0">The structure follows Hello Interview's Delivery Framework. I estimate scale only when the numbers would change the design.</p>
 
-    <div class="lab-h"><h2>System design</h2><small>${Object.keys(HLD).length} designs · requirements → design → deep dives</small></div>
-    <div class="grid hld">${Object.entries(HLD).map(([k, d], i) => `
+    <div class="lab-h"><h2>Deep dives</h2><small>designs I can defend end to end</small></div>
+    <div class="grid hld">${Object.entries(HLD).filter(([, d]) => d.depth === "deep").map(([k, d], i) => `
       <a class="card" href="#/lab/${k}">
-        <div class="num"><span>HLD ${String(i + 1).padStart(2, "0")}</span><span>↗</span></div>
+        <div class="num"><span>Deep dive ${String(i + 1).padStart(2, "0")}</span><span>↗</span></div>
         <div class="domain">${d.like}</div><h3>${d.name}</h3>
         <div class="scale">${d.scale}</div>
         <p>${d.summary}</p>
         <div class="tags">${d.tags.map(t => `<span>${t}</span>`).join("")}</div>
       </a>`).join("")}</div>
 
-    <div class="lab-h"><h2>Low-level design</h2><small>${LLD.length} problems practised · ${PATTERNS.length} patterns</small></div>
-    <div class="lld-grid">
-      ${OWN_CODE.map(([n, d]) => `<div class="lld own"><b>${n}</b><span>${d}</span></div>`).join("")}
-      ${LLD.map(([n, p]) => `<div class="lld"><b>${n}</b><span>${p}</span></div>`).join("")}
-    </div>
-    <div class="tags" style="margin-top:12px">${PATTERNS.map(p => `<span>${p}</span>`).join("")}</div>
+    <div class="lab-h"><h2>Building blocks</h2><small>where I have used them</small></div>
+    <p class="fine" style="margin:0 0 10px">Accent edge: used in production work. Plain edge: studied, not used in production. Select a block for the detail.</p>
+    <div class="blocks" id="blocks">${BLOCKS.map(b => `<button class="blk ${b.t}" data-block="${b.k}">${b.n}<small>${b.t === "prod" ? "Production" : "Studied"}</small></button>`).join("")}</div>
+    <div class="gap-box" id="block-detail" style="margin-top:10px"><span class="fine">Select a block to see where it was used.</span></div>
 
-    <div class="lab-h"><h2>Data structures & algorithms</h2><small>Problem solving</small></div>
-    <div class="dsa-line">
-      <b>${DSA.solved ? `${DSA.solved} problems coded in Java` : "Striver's A2Z DSA sheet"}</b>
-      <span style="color:var(--ink-2)">Following Striver's sheets pattern by pattern, with written notes on the problems that taught me something.</span>
+    <div class="lab-h"><h2>Try an unfamiliar problem</h2><small>it still breaks into the same blocks</small></div>
+    <div class="pills" id="problems">${Object.keys(BLOCK_PROBLEMS).map(n => `<button class="chip" data-problem="${esc(n)}">${n}</button>`).join("")}</div>
+    <p class="fine" id="problem-out" style="margin:10px 0 0"></p>
+
+    <div class="lab-h"><h2>Also practised</h2><small>my own code and problem solving</small></div>
+    <div class="lld-grid">${OWN_CODE.map(([n, d]) => `<div class="lld own"><b>${n}</b><span>${d}</span></div>`).join("")}</div>
+    <div class="dsa-line" style="margin-top:12px">
+      <b>${DSA.solved ? `${DSA.solved} DSA problems coded in Java` : "Striver's A2Z DSA sheet"}</b>
+      <span style="color:var(--ink-2)">Pattern by pattern, with written notes on the problems that taught me something.</span>
       ${DSA.repo ? `<a href="${DSA.repo}" target="_blank" rel="noopener">View the code ↗</a>` : ""}
-      ${DSA.profile ? `<a href="${DSA.profile}" target="_blank" rel="noopener">Profile ↗</a>` : ""}
     </div>
-    <div class="edu" style="margin-top:12px">${DSA.breakdown.map(([t, d]) => `<div><b>${t}</b>${d}</div>`).join("")}</div>
 
-    <div class="lab-h"><h2>What I've studied</h2><small>Topic map</small></div>
-    <div class="edu">${STUDIED.map(([area, items]) => `<div><b>${area}</b>${items.join(" · ")}</div>`).join("")}</div>
-    <div class="follow" style="margin-top:14px"><a href="${DSA.notes}" target="_blank" rel="noopener">Read the full notes on GitHub ↗</a></div>
+    <div class="gap-box" style="margin-top:14px"><b>Study notes</b>
+      <p class="fine" style="margin:4px 0 8px">More system designs, low-level design problems, design patterns and revision topics live in my notes repo. They are my study notes, not a claim of expertise.</p>
+      <div class="follow" style="margin:0"><a href="${DSA.notes}" target="_blank" rel="noopener">Read the study notes on GitHub ↗</a></div></div>
+    <div class="gap-box" style="margin-top:10px"><b>Bring me a problem</b>
+      <p class="fine" style="margin:4px 0 0">Not covered above? I will walk through the same steps live, starting from these blocks.</p></div>
 
     <p class="credits"><b>Learned from:</b> Hello Interview · Concept && Coding · Striver (takeUforward) · Gaurav Sen · Java Brains · CodeDecode. Designs and summaries on this page are my own write-ups.</p>`,
 
@@ -1244,6 +1286,22 @@ const route = () => {
 
 /* ---------- Events ---------- */
 document.addEventListener("click", e => {
+  const blk = e.target.closest("[data-block]");
+  if (blk) {
+    const b = BLOCKS.find(x => x.k === blk.dataset.block);
+    document.querySelectorAll(".blk").forEach(x => x.classList.toggle("sel", x === blk));
+    $("block-detail").innerHTML = `<b>${esc(b.n)}</b><p style="margin:4px 0 0;color:var(--ink-2)">${esc(b.e)}</p><p style="margin:4px 0 0">${esc(b.r)}</p>`;
+    return;
+  }
+  const prob = e.target.closest("[data-problem]");
+  if (prob) {
+    const on = !prob.classList.contains("on"), used = on ? BLOCK_PROBLEMS[prob.dataset.problem] || [] : [];
+    document.querySelectorAll("[data-problem]").forEach(x => x.classList.toggle("on", on && x === prob));
+    document.querySelectorAll(".blk").forEach(x => { x.classList.toggle("hit", used.includes(x.dataset.block)); x.classList.toggle("dim", on && !used.includes(x.dataset.block)); });
+    const prod = used.filter(k => BLOCKS.find(b => b.k === k).t === "prod").length;
+    $("problem-out").textContent = on ? `${prob.dataset.problem} uses ${used.length} blocks: ${prod} from my production work and ${used.length - prod} studied.` : "";
+    return;
+  }
   const fq = e.target.closest("[data-q]");
   if (fq) { askAgent(fq.dataset.q); return; }
   const ct = e.target.closest("[data-copy-text]");
@@ -1312,7 +1370,7 @@ $("theme").addEventListener("click", () => {
 });
 
 $("work-count").textContent = String(Object.keys(PROJECTS).length).padStart(2, "0");
-$("lab-count").textContent = String(Object.keys(HLD).length + LLD.length).padStart(2, "0");
+$("lab-count").textContent = String(Object.values(HLD).filter(d => d.depth === "deep").length).padStart(2, "0");
 window.addEventListener("hashchange", route);
 setSpotlight("qualys");
 route();
