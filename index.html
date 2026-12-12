@@ -133,6 +133,8 @@ a { color: var(--accent); }
 .follow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .follow button, .follow a { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 13px; text-decoration: none; color: var(--ink); }
 .follow button:hover, .follow a:hover { border-color: var(--accent); color: var(--accent); }
+.pitch { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+.pitch-text { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 8px 0; line-height: 1.55; }
 .rate { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .rate .fine { margin: 0; }
 .rate button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 2px 10px; font-size: 14px; cursor: pointer; }
@@ -1099,7 +1101,7 @@ const VIEWS = {
     <h1 class="view-title">Your next challenge.<br><em>My experience.</em></h1>
     <p class="lede">Paste a role and see where my published experience lines up, with evidence from real projects.</p>
     <div class="fit-form">
-      <label for="jd">Job description <small>The basic comparison runs in your browser. Text is sent only if you ask for the AI scorecard.</small></label>
+      <label for="jd">Job description <small>The basic comparison runs in your browser. Text is sent only if you ask for the AI scorecard or a pitch.</small></label>
       <textarea class="jd" id="jd" placeholder="Paste the role, responsibilities and technical requirements…"></textarea>
       <div class="fit-row"><small id="jd-hint">Add at least 30 characters. This is a keyword comparison, not a hiring recommendation.</small>
         <button class="primary" id="fit-go" data-action="match" disabled>Explore the fit ↗</button></div>
@@ -1168,7 +1170,7 @@ const VIEWS = {
     <ul style="color:var(--ink-2)">
       <li>One static HTML file: no framework, no tracking, no cookies.</li>
       <li>The agent is built with LangGraph and runs on my own server. What you type there is sent to it, and conversations may be logged to help me improve the answers.</li>
-      <li>The basic job-fit comparison runs in your browser. Text leaves it only if you ask for the AI scorecard.</li>
+      <li>The basic job-fit comparison runs in your browser. Text leaves it only if you ask for the AI scorecard or a pitch.</li>
       <li>Three visual styles, light and dark, and a layout that works on phones.</li>
     </ul>
     <div class="mcp-card">
@@ -1268,9 +1270,20 @@ const fitCard = r => {
     ${r.gaps.length ? `<div class="gap-box"><b>Worth a conversation</b><p class="fine" style="margin:4px 0 0">Named in the role but not specifically documented in my résumé:</p><div class="tags">${r.gaps.map(g => `<span>${esc(g)}</span>`).join("")}</div></div>` : ""}
     ${r.talking_points.length ? `<p style="margin:16px 0 0"><b>Most relevant results</b></p><ul>${r.talking_points.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
     <p class="fine" style="margin:12px 0 0">Written by the agent from my published portfolio. A keyword-based comparison, not a hiring decision.</p>
+    <div class="follow"><button data-action="agent-pitch">Draft a pitch for the hiring manager ↗</button></div>
+    <div id="pitch-out"></div>
     ${follow(["Ask the agent about this role", "#/"], ["Get in touch", "contact"])}
   </div>`;
 };
+const pitchCard = r => `<div class="pitch">
+  <div class="eyebrow">Pitch for the hiring manager</div>
+  <div class="pitch-text">${esc(r.pitch || "")}</div>
+  <div class="follow"><button data-copy-text="${esc(r.pitch || "")}">Copy the pitch</button></div>
+  <p class="fine">${r.verified
+    ? `Drafted, then checked by code against my published portfolio${r.drafts > 1 ? ` (rewritten ${r.drafts - 1} time${r.drafts > 2 ? "s" : ""} to pass)` : ""}: every number appears there, and technologies it does not document are labelled as such.`
+    : "A drafted version did not pass the checks against my portfolio, so this is a plain summary built only from the keyword comparison."}
+    A starting point to edit, not a hiring decision.</p>
+</div>`;
 
 /* ---------- Right panel ---------- */
 const setSpotlight = key => {
@@ -1366,8 +1379,21 @@ document.addEventListener("click", e => {
   if (action === "new") { $("thread").innerHTML = ""; $("hero").hidden = false; location.hash = "#/"; setSpotlight("qualys"); newAgentThread(); }
   if (action === "match") {
     $("fit-result").innerHTML = matchJobDescription($("jd").value) + (AGENT_API
-      ? `<div class="follow"><button data-action="agent-fit">Get an AI scorecard ↗</button></div><p class="fine">The comparison above stays in your browser. The scorecard sends the job description text to my agent server.</p><div id="fit-ai"></div>` : "");
+      ? `<div class="follow"><button data-action="agent-fit">Get an AI scorecard ↗</button></div><p class="fine">The comparison above stays in your browser. The scorecard and the pitch send the job description text to my agent server.</p><div id="fit-ai"></div>` : "");
     $("fit-result").scrollIntoView({ behavior: "smooth" });
+  }
+  if (action === "agent-pitch") {
+    const out = $("pitch-out"), jd = $("jd").value.trim().slice(0, 3500);
+    out.innerHTML = `<p class="fine">Drafting, then checking the draft against my portfolio. This can take up to 30 seconds…</p>`;
+    fetch(`${AGENT_API}/pitch`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ job_description: jd }), signal: AbortSignal.timeout(90000) })
+      .then(async res => {
+        if (res.status === 429) throw Object.assign(new Error((await res.json().catch(() => ({}))).detail || "Too many requests. Please try again in a few minutes."), { user: true });
+        if (!res.ok) throw Object.assign(new Error("The pitch writer hit a problem. The scorecard above still works."), { user: true });
+        return res.json();
+      })
+      .then(r => { out.innerHTML = pitchCard(r); })
+      .catch(err => { out.innerHTML = `<p class="fine">${esc(err.user ? err.message : "The agent is unavailable right now. The scorecard above still works.")}</p>`; });
   }
   if (action === "agent-fit") {
     const out = $("fit-ai"), jd = $("jd").value.trim().slice(0, 3500);
