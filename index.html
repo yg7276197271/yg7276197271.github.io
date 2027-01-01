@@ -1198,7 +1198,7 @@ const VIEWS = {
         <div class="domain">${p.domain}</div><h3>${p.name}</h3><p>${p.summary}</p>
         <div class="tags">${p.stack.slice(0, 3).map(s => `<span>${s}</span>`).join("")}</div>
       </a>`).join("")}</div>
-    <div><a class="more-link" href="#/filters">Case study: filters from 8 seconds to under 300 ms ↗</a></div>
+    <div><a class="more-link" href="#/cases">Read the case studies ↗</a></div>
     <a class="more-link" href="#/journey">Read the full career journey ↗</a>`,
 
   leadership: () => `<div class="eyebrow">Leadership / people and standards</div>
@@ -1337,7 +1337,7 @@ const projectView = key => {
       <div class="block-h">Measured outcomes</div>
       <div class="outcomes">${p.wins.map(([n, t]) => `<div class="outcome"><b>${n}</b><span>${t}</span></div>`).join("")}</div>
       <div class="block-h">Scope & impact</div><ul>${p.scope.map(t => `<li>${t}</li>`).join("")}</ul>
-      ${key === "qualys" ? `<div class="follow"><a href="#/filters">Case study: how I made the filters fast ↗</a></div>` : ""}
+      ${Object.values(CASES).some(c => c.co === key) ? `<div class="block-h">Case studies</div><div class="follow" style="margin-top:0">${Object.entries(CASES).filter(([, c]) => c.co === key).map(([id, c]) => `<a href="${c.href || `#/cases/${id}`}">${c.title} ↗</a>`).join("")}</div>` : ""}
       ${p.leadership.length ? `<div class="block-h">Leadership</div><ul>${p.leadership.map(t => `<li>${t}</li>`).join("")}</ul>` : ""}
       <div class="block-h">My contribution</div><p>${p.contribution}</p>
     </div>
@@ -1465,6 +1465,8 @@ VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
     <p style="margin:10px 0 0;color:var(--ink-2)">The first run scored ${CHATBOT_EVAL.first}. It showed the chatbot telling visitors I had no certifications, because it answered without looking them up. I fixed that and the other mistakes it found. A new version now goes live only if these tests pass.</p>
     <p style="margin:10px 0 0;color:var(--ink-2)"><strong>What the score doesn't show:</strong> AI answers vary, and some repeat runs scored 29. I wrote the questions myself, and fixed the chatbot using them. It can still get other questions wrong.</p>
   </div>
+  <h2 class="section-h">Case studies</h2>
+  <div class="follow" style="margin-top:8px">${Object.entries(CASES).filter(([, c]) => c.ai).map(([id, c]) => `<a href="#/cases/${id}">${c.title} ↗</a>`).join("")}</div>
   <h2 class="section-h">The projects</h2>
   <div class="grid ai-grid">${AI_PROJECTS.map(p => `<div class="card">
     <span class="domain">${p.kind}</span><h3>${p.name}</h3><p style="flex:none">${p.summary}</p>
@@ -1497,9 +1499,78 @@ VIEWS.filters = () => `<a href="#/work/qualys" style="text-decoration:none;font-
     <div class="block-h">The result</div>
     <div class="outcomes"><div class="outcome"><b>8 s → 300 ms</b><span>Filters went from about 8 seconds to under 300 ms.</span></div></div>
   </div>
-  ${follow(["More from Qualys", "#/work/qualys"], ["Compare me with your role", "#/fit"])}`;
+  ${follow(["All case studies", "#/cases"], ["Compare me with your role", "#/fit"])}`;
 
-const CRUMBS = { filters: "Case study: fast filters", leadership: "Leadership", ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
+/* Case studies. Work ones repeat only facts already published on the project pages, plus how the technique works in
+   general. AI ones come from the projects' own code and test runs. Add nothing that has not been confirmed. */
+const CASES = {
+  filters: { co: "qualys", href: "#/filters", title: "Asset filters: from about 8 seconds to under 300 ms", result: "8 s → 300 ms", what: "filtered search" },
+  cache: { co: "qualys", title: "Read APIs: from about 450 ms to about 90 ms", result: "450 → 90 ms", what: "read API latency",
+    lede: "A two-level cache, tuned for each type of data.",
+    parts: [
+      ["The problem", "<p>Read APIs on the platform took about 450 ms, and these were the read-heavy paths.</p>"],
+      ["What I did", "<ol><li>Put Spring Caffeine inside each service, to answer the most requested keys from memory.</li><li>Put Redis behind it, shared by all copies of the service.</li><li>Set the expiry time and eviction separately for each type of data.</li></ol>"],
+      ["Why two levels", "<p>Memory inside the service is the fastest place to read from, but a newly started copy begins empty. With Redis behind it, that copy can fill up from the shared cache instead of sending every request to the database.</p>"],
+      ["The trade-off", "<p>Cached data can be slightly out of date. Reference data and user state don't age at the same speed, so one expiry time for everything would be wrong for one of them.</p>"]],
+    outcome: "Read APIs went from about 450 ms to about 90 ms." },
+  payments: { co: "fis", title: "Payment messages that are safe to receive twice", result: "$25K a month", what: "of manual reconciliation removed",
+    lede: "Idempotency keys and automatic reconciliation on Kafka. I designed the reconciliation as Technical Lead.",
+    parts: [
+      ["The problem", "<p>GETPAID is a receivables product, and its transaction messages travel over Kafka. Kafka can deliver the same message more than once. When the message moves money, a repeat matters. Reconciling by hand cost about $25K a month.</p>"],
+      ["What I did", "<ol><li>Every message carries an idempotency key.</li><li>The consumer records what it has already applied, so a repeat is recognised.</li><li>An automatic reconciliation check flags any mismatch, instead of people looking for it.</li></ol>"],
+      ["Why not a Kafka setting?", "<p>Kafka's idempotent producer stops duplicates caused by the producer's own retries. It doesn't stop a consumer from receiving a message again, for example after a restart. That part has to be handled in the application.</p>"],
+      ["The trade-off", "<p>Each message needs an extra check, and the record of applied keys has to be stored. For money, that is worth it.</p>"]],
+    outcome: "About $25K a month of manual reconciliation was no longer needed." },
+  security: { co: "citi", title: "Closing a bank's security findings", result: "6 → 0", what: "secret audit findings",
+    lede: "I owned security hardening for three banking microservices, working for Citibank through LTIMindtree.",
+    parts: [
+      ["The problem", "<p>The services had to pass the bank's security and penetration tests. There were 5 access-control findings, and 6 audit findings about secrets. Ten database credentials were hard-coded.</p>"],
+      ["What I did", "<ol><li>Secured more than 40 REST endpoints across the 3 services with Spring Security, OAuth2 and JWT.</li><li>Moved the 10 credentials to HashiCorp Vault.</li><li>Gave each service its own Vault policy.</li></ol>"],
+      ["Why a policy per service", "<p>Each service can read only the secrets it needs, so a problem in one doesn't expose the others. Changing a password also stops being a code release.</p>"],
+      ["The trade-off", "<p>Services now depend on Vault for their credentials, so Vault itself has to be reliable.</p>"]],
+    outcome: "All 5 access-control findings were closed, and secret audit findings went from 6 to 0." },
+  chatbot: { ai: true, title: "Testing my AI chatbot before visitors do", result: "25 → 30 of 30", what: "test questions passed",
+    lede: "How I found out my chatbot was wrong about me, and stopped it happening again.",
+    parts: [
+      ["The problem", "<p>The chatbot on this site sounded right, so I wrote 30 questions with known answers. It passed 25. It was telling visitors that I had no certifications, because it answered without looking them up.</p>"],
+      ["What I did", "<ol><li><b>Tests:</b> code checks facts, links and numbers. A second model judges only what code can't.</li><li><b>Question check:</b> tricks and unrelated requests are stopped before anything runs.</li><li><b>Number check:</b> a sentence is removed if its number was never looked up or typed by the visitor.</li><li><b>Release check:</b> a new version goes live only if the tests pass.</li></ol>"],
+      ["What went wrong", "<p>My first question check blocked 6 of 20 genuine questions. Blocking a recruiter is worse than answering an odd question, so I added a rule in code that overrules the model when a question is clearly about me. I now test both directions: tricks caught, and real questions let through.</p>"],
+      ["Does it work?", "<p>I removed my certifications from a copy on purpose. The tests failed it, as they should.</p>"],
+      ["The trade-off", "<p>The question check adds about a second. The number check proves that a number was looked up, not that the whole sentence is true.</p>"]],
+    outcome: "From 25 to 30 of 30 on the same questions. I fixed the chatbot using them, so it can still get other questions wrong." },
+  expenses: { ai: true, title: "An expense agent that doesn't guess about money", result: "Rules first", what: "AI only fills the gaps",
+    lede: "Turning bank SMS messages into a monthly spending view, without trusting a model with the numbers.",
+    parts: [
+      ["The problem", "<p>Bank messages are untidy, and every bank words them differently. A language model can read them, but it can also make up an amount, and the messages contain account numbers.</p>"],
+      ["What I did", "<ol><li>Drop one-time passwords and promotions, and mask long numbers to their last 4 digits, before any model call.</li><li>Read each message with fixed patterns first. The model sees only what they can't read.</li><li>Reject the model's answer if the amount isn't written in the message. Those go to a list for me, and are never guessed.</li><li>Pause and ask me when it is unsure of a category. My answer becomes a rule, so it doesn't ask again.</li></ol>"],
+      ["Why it works this way", "<p>Totals come from database queries. The model only puts them into words, so a fluent sentence can't change a figure.</p>"],
+      ["The trade-off", "<p>Fixed patterns need upkeep when a bank changes its wording, and some messages wait for me. I prefer that to a wrong total.</p>"]],
+    outcome: "Amounts are read by rules or checked against the message, and never guessed." }
+};
+const caseLinks = cases => cases.map(([id, c]) => `<a class="card" href="${c.href || `#/cases/${id}`}">
+    <div class="num"><span>${c.ai ? "Personal project" : PROJECTS[c.co].name}</span><span>↗</span></div>
+    <h3>${c.title}</h3><p><b>${c.result}</b> ${c.what}</p></a>`).join("");
+const caseView = c => `<a href="${c.ai ? "#/ai" : `#/work/${c.co}`}" style="text-decoration:none;font-size:13.5px">← ${c.ai ? "AI projects" : PROJECTS[c.co].name}</a>
+  <div class="eyebrow" style="margin-top:18px">Case study · ${c.ai ? "AI, personal project" : PROJECTS[c.co].name}</div>
+  <h1 class="view-title" style="font-size:38px">${c.title}.</h1>
+  <p class="lede">${c.lede}</p>
+  <div class="detail">${c.parts.map(([h, body]) => `<div class="block-h">${h}</div>${body}`).join("")}
+    <div class="block-h">The result</div>
+    <div class="outcomes"><div class="outcome"><b>${c.result}</b><span>${c.outcome}</span></div></div></div>
+  ${c.ai ? `<p class="fine" style="margin-top:14px">${AI_NOTE}</p>` : ""}
+  ${follow(["All case studies", "#/cases"], ["Compare me with your role", "#/fit"])}`;
+VIEWS.cases = () => {
+  const id = location.hash.split("/")[2];
+  if (Object.hasOwn(CASES, id) && CASES[id].parts) return caseView(CASES[id]);
+  const all = Object.entries(CASES);
+  return `<div class="eyebrow">Case studies</div>
+    <h1 class="view-title">How I solved it,<br><em>and what it cost.</em></h1>
+    <p class="lede">Short reads: the problem, what I did, the trade-off and the result.</p>
+    <h2 class="section-h">From my work</h2><div class="grid">${caseLinks(all.filter(([, c]) => !c.ai))}</div>
+    <h2 class="section-h">AI projects</h2><p class="fine">${AI_NOTE}</p><div class="grid">${caseLinks(all.filter(([, c]) => c.ai))}</div>`;
+};
+
+const CRUMBS = { cases: "Case studies", filters: "Case study: fast filters", leadership: "Leadership", ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
 const route = () => {
   const [, view = "", arg] = location.hash.split("/");
   if (view === "resume") { location.hash = "#/"; window.open("Yogesh_Joshi_Resume_public.pdf", "_blank"); return; }
@@ -1507,7 +1578,7 @@ const route = () => {
   $("view-agent").hidden = !isAgent;
   $("view-other").hidden = isAgent;
   const current = isAgent ? "agent" : view;
-  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === (current === "filters" ? "work" : current)));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === (current === "cases" && CASES[arg]?.ai ? "ai" : ["filters", "cases"].includes(current) ? "work" : current)));
   $("crumb").textContent = CRUMBS[current] + (view === "work" && PROJECTS[arg] ? ` / ${PROJECTS[arg].name}` : "")
     + (view === "lab" && HLD[arg] ? ` / ${HLD[arg].name}` : "");
   if (!isAgent) {
