@@ -1198,6 +1198,7 @@ const VIEWS = {
         <div class="domain">${p.domain}</div><h3>${p.name}</h3><p>${p.summary}</p>
         <div class="tags">${p.stack.slice(0, 3).map(s => `<span>${s}</span>`).join("")}</div>
       </a>`).join("")}</div>
+    <div><a class="more-link" href="#/filters">Case study: filters from 8 seconds to under 300 ms ↗</a></div>
     <a class="more-link" href="#/journey">Read the full career journey ↗</a>`,
 
   leadership: () => `<div class="eyebrow">Leadership / people and standards</div>
@@ -1336,6 +1337,7 @@ const projectView = key => {
       <div class="block-h">Measured outcomes</div>
       <div class="outcomes">${p.wins.map(([n, t]) => `<div class="outcome"><b>${n}</b><span>${t}</span></div>`).join("")}</div>
       <div class="block-h">Scope & impact</div><ul>${p.scope.map(t => `<li>${t}</li>`).join("")}</ul>
+      ${key === "qualys" ? `<div class="follow"><a href="#/filters">Case study: how I made the filters fast ↗</a></div>` : ""}
       ${p.leadership.length ? `<div class="block-h">Leadership</div><ul>${p.leadership.map(t => `<li>${t}</li>`).join("")}</ul>` : ""}
       <div class="block-h">My contribution</div><p>${p.contribution}</p>
     </div>
@@ -1473,7 +1475,31 @@ VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
     <div class="follow" style="margin-top:10px"><a href="${PROFILE.linkedin}" target="_blank" rel="noopener">Ask for a demo on LinkedIn ↗</a></div>
   </div>`).join("")}</div>`;
 
-const CRUMBS = { leadership: "Leadership", ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
+/* Case study. Every fact here was confirmed by me; add nothing that was not. */
+VIEWS.filters = () => `<a href="#/work/qualys" style="text-decoration:none;font-size:13.5px">← Qualys</a>
+  <div class="eyebrow" style="margin-top:18px">Case study · Qualys</div>
+  <h1 class="view-title" style="font-size:38px">Asset filters: from about 8 seconds to under 300 ms.</h1>
+  <p class="lede">I designed this and did all the development.</p>
+  <div class="detail">
+    <div class="block-h">The problem</div>
+    <p>Users combined several filters to narrow down their assets. Each time, the database scanned millions of rows, so the results took about 8 seconds.</p>
+    <div class="block-h">Why I chose bitmaps</div>
+    <p>There were many filters, but each had only a few possible values. That suits a bitmap index: one yes/no list per value, with one bit for each asset. Combining filters becomes a quick AND/OR over those lists instead of a new scan.</p>
+    <div class="block-h">How it works</div>
+    <ol>
+      <li>An asset changes, and a Kafka event is sent.</li>
+      <li>The event updates the bitmaps, which are kept in Redis.</li>
+      <li>When a user picks filters, the matching bitmaps are combined to find the assets.</li>
+    </ol>
+    <p>Elasticsearch handles the free-text search. The bitmaps handle the filters.</p>
+    <div class="block-h">The trade-off</div>
+    <p>Updates arrive by event, so a filter can be slightly behind for a moment after an asset changes. In return, reads are fast.</p>
+    <div class="block-h">The result</div>
+    <div class="outcomes"><div class="outcome"><b>8 s → 300 ms</b><span>Filters went from about 8 seconds to under 300 ms.</span></div></div>
+  </div>
+  ${follow(["More from Qualys", "#/work/qualys"], ["Compare me with your role", "#/fit"])}`;
+
+const CRUMBS = { filters: "Case study: fast filters", leadership: "Leadership", ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
 const route = () => {
   const [, view = "", arg] = location.hash.split("/");
   if (view === "resume") { location.hash = "#/"; window.open("Yogesh_Joshi_Resume_public.pdf", "_blank"); return; }
@@ -1481,7 +1507,7 @@ const route = () => {
   $("view-agent").hidden = !isAgent;
   $("view-other").hidden = isAgent;
   const current = isAgent ? "agent" : view;
-  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === current));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === (current === "filters" ? "work" : current)));
   $("crumb").textContent = CRUMBS[current] + (view === "work" && PROJECTS[arg] ? ` / ${PROJECTS[arg].name}` : "")
     + (view === "lab" && HLD[arg] ? ` / ${HLD[arg].name}` : "");
   if (!isAgent) {
