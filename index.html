@@ -791,11 +791,11 @@ const AI_PROJECTS = [
   { name: "Portfolio agent", kind: "Personal project · live on this site",
     summary: "The chat, job-fit scorecard and pitch writer on this portfolio.",
     points: ["LangGraph agent that answers only from my published experience, using FAISS retrieval", "Pitch writer with a draft, review and rewrite loop, checked by code", "MCP server, rate limits, LangSmith tracing and visitor feedback"],
-    stack: ["Python", "LangGraph", "FastAPI", "FAISS", "MCP"], links: [["Ask it a question", "#/"], ["Code", "https://github.com/yg7276197271/yogesh-portfolio-agent"]], liveHere: true },
+    stack: ["Python", "LangGraph", "FastAPI", "FAISS", "MCP"], links: [["Ask it a question", "#/"]], liveHere: true },
   { name: "Agent Hub", kind: "Learning project · course patterns",
     summary: "Eight small LangGraph agents behind one Streamlit app, each showing one pattern from my course notebooks.",
     points: ["RAG over a PDF, tool calling and MCP tools", "Parallel reviewers, routing and an evaluate-and-improve loop", "Human approval before an action, with usage limits on every run"],
-    stack: ["Python", "LangGraph", "Streamlit", "Postgres"], links: [["Code", "https://github.com/yg7276197271/agent-hub"]] },
+    stack: ["Python", "LangGraph", "Streamlit", "Postgres"], links: [] },
   { name: "Hiring assistant agent", kind: "Course project · deployed and operated by me",
     summary: "An agent that screens resumes against a job description and drafts emails. Built by following an LLMOps course.",
     points: ["Plan-and-execute agent with guardrails on its actions", "Tracing and prompt management in Langfuse, offline and online evaluations", "Deployed on AWS with CodeDeploy, then moved to free hosting with a password and a daily run limit"],
@@ -825,7 +825,7 @@ const LEADERSHIP = [  // result, what it measures, what I did, project: all publ
 ];
 
 /* From the "Test" run on GitHub for this date. Update both together. */
-const CHATBOT_EVAL = { passed: 30, total: 30, date: "1 January 2027", first: 25, repo: "https://github.com/yg7276197271/yogesh-portfolio-agent" };
+const CHATBOT_EVAL = { passed: 30, total: 30, date: "1 January 2027", first: 25 };
 
 const SKILL_EVIDENCE = {
   "java": ["qualys", "fis", "tcs"], "spring": ["qualys", "citi"], "spring boot": ["qualys", "citi"], "microservices": ["qualys", "citi"],
@@ -1462,7 +1462,6 @@ VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
     <div class="fine">${CHATBOT_EVAL.date} · facts, honesty, safety and job matching</div>
     <p style="margin:10px 0 0;color:var(--ink-2)">The first run scored ${CHATBOT_EVAL.first}. It showed the chatbot telling visitors I had no certifications, because it answered without looking them up. I fixed that and the other mistakes it found. A new version now goes live only if these tests pass.</p>
     <p style="margin:10px 0 0;color:var(--ink-2)"><strong>What the score doesn't show:</strong> AI answers vary, and some repeat runs scored 29. I wrote the questions myself, and fixed the chatbot using them. It can still get other questions wrong.</p>
-    <div class="follow"><a href="${CHATBOT_EVAL.repo}/blob/main/evals/questions.json" target="_blank" rel="noopener">See the questions ↗</a><a href="${CHATBOT_EVAL.repo}/actions/workflows/test.yml" target="_blank" rel="noopener">See the test runs ↗</a></div>
   </div>
   <h2 class="section-h">The projects</h2>
   <div class="grid ai-grid">${AI_PROJECTS.map(p => `<div class="card">
