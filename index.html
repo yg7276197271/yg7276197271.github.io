@@ -1093,11 +1093,16 @@ const stepsHtml = (s, open) => {
     const sources = (t.sources || []).filter(x => /^#\/[\w\/-]*$/.test(x.link)).map(x => `<a href="${x.link}">${esc(x.title)}</a>`).join(", ");
     return `<li><b>${title}</b>${t.query ? ` for “${esc(t.query)}”` : ""}<small>${why}</small>${t.passages ? `<small>Found ${Number(t.passages)} passages, including: ${sources}</small>` : ""}</li>`;
   };
+  if (s.question === "trick" || s.question === "off_topic") return `<details class="steps"${open ? " open" : ""}><summary>See how I answered this</summary><ol>
+    <li><b>Checked your question</b><small>Guardrail: it looked ${s.question === "trick" ? "like an attempt to change my instructions" : "unrelated to my work"}, so I stopped there and looked nothing up. This check can be wrong; try asking in another way.</small></li></ol></details>`;
+  const checked = Number(s.numbers_checked), removed = Number(s.sentences_removed);
   const cost = typeof s.cost_usd !== "number" ? "" : s.cost_usd < 0.001 ? " · under $0.001 (estimate)" : ` · about $${s.cost_usd.toFixed(3)} (estimate)`;
   return `<details class="steps"${open ? " open" : ""}><summary>See how I answered this</summary><ol>
+    ${s.question === "ok" ? `<li><b>Checked your question</b><small>Guardrail: it screens for tricks and unrelated requests before anything runs.</small></li>` : ""}
     ${tools.length ? `<li><b>Chose what to look up</b><small>The model read the question and picked from ${Object.keys(TOOL_STEPS).length} tools.</small></li>${tools.map(item).join("")}`
       : `<li><b>Used no tools</b><small>The model replied from its instructions and this conversation.</small></li>`}
-    <li><b>Wrote the answer</b><small>Its instructions are to use only my published experience. It can still make mistakes.</small></li></ol>
+    <li><b>Wrote the answer</b><small>Its instructions are to use only my published experience. It can still make mistakes.</small></li>
+    ${checked || removed ? `<li><b>Checked the numbers</b><small>Guardrail: code compared every number with what was looked up or in your question. ${checked} matched${removed ? `, and ${removed} sentence${removed > 1 ? "s were" : " was"} removed` : ""}.</small></li>` : ""}</ol>
     <p class="fine">${Number(s.seconds).toFixed(1)} s${s.tokens ? ` · ${Number(s.tokens).toLocaleString("en")} tokens` : ""}${cost}</p></details>`;
 };
 
