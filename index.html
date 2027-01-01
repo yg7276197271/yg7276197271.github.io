@@ -799,7 +799,7 @@ const AI_PROJECTS = [
   { name: "Hiring assistant agent", kind: "Course project · deployed and operated by me",
     summary: "An agent that screens resumes against a job description and drafts emails. Built by following an LLMOps course.",
     points: ["Plan-and-execute agent with guardrails on its actions", "Tracing and prompt management in Langfuse, offline and online evaluations", "Deployed on AWS with CodeDeploy, then moved to free hosting with a password and a daily run limit"],
-    stack: ["Python", "LangGraph", "Guardrails", "Langfuse", "DeepEval", "Docker", "AWS"], links: [] },
+    stack: ["Python", "LangGraph", "Guardrails", "Langfuse", "DeepEval", "Docker", "AWS"], links: [], demoOnRequest: true },
   { name: "Expense agent", kind: "Personal project",
     summary: "Turns bank SMS messages into a monthly spending view and answers questions about it, with an Android app.",
     points: ["Regex parses first; the model only fills the gaps and explains the numbers", "Account and card digits are masked before any model call", "Pauses for my review when it is unsure of a category"],
@@ -1470,6 +1470,8 @@ VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
     <ul>${p.points.map(x => `<li>${x}</li>`).join("")}</ul>
     <div class="pills">${p.stack.map(x => `<span class="chip">${x}</span>`).join("")}</div>
     ${p.links.length ? `<div class="follow" style="margin-top:12px">${p.links.map(([l, u]) => `<a href="${u}"${u.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}>${l} ↗</a>`).join("")}</div>` : ""}
+    ${p.demoOnRequest ? `<p class="fine" style="flex:none;margin:12px 0 0"><strong>Want a live demo?</strong> Message me on LinkedIn and I'll send you the URL. It isn't public because every run is charged to my OpenAI API key.</p>
+    <div class="follow" style="margin-top:10px"><a href="${PROFILE.linkedin}" target="_blank" rel="noopener">Ask for a demo on LinkedIn ↗</a></div>` : ""}
   </div>`).join("")}</div>`;
 
 const CRUMBS = { leadership: "Leadership", ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
