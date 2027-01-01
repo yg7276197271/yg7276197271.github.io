@@ -791,7 +791,7 @@ const AI_PROJECTS = [
   { name: "Portfolio agent", kind: "Personal project · live on this site",
     summary: "The chat, job-fit scorecard and pitch writer on this portfolio.",
     points: ["LangGraph agent that answers only from my published experience, using FAISS retrieval", "Pitch writer with a draft, review and rewrite loop, checked by code", "MCP server, rate limits, LangSmith tracing and visitor feedback"],
-    stack: ["Python", "LangGraph", "FastAPI", "FAISS", "MCP"], links: [["Ask it a question", "#/"], ["Code", "https://github.com/yg7276197271/yogesh-portfolio-agent"]] },
+    stack: ["Python", "LangGraph", "FastAPI", "FAISS", "MCP"], links: [["Ask it a question", "#/"], ["Code", "https://github.com/yg7276197271/yogesh-portfolio-agent"]], liveHere: true },
   { name: "Agent Hub", kind: "Learning project · course patterns",
     summary: "Eight small LangGraph agents behind one Streamlit app, each showing one pattern from my course notebooks.",
     points: ["RAG over a PDF, tool calling and MCP tools", "Parallel reviewers, routing and an evaluate-and-improve loop", "Human approval before an action, with usage limits on every run"],
@@ -799,7 +799,7 @@ const AI_PROJECTS = [
   { name: "Hiring assistant agent", kind: "Course project · deployed and operated by me",
     summary: "An agent that screens resumes against a job description and drafts emails. Built by following an LLMOps course.",
     points: ["Plan-and-execute agent with guardrails on its actions", "Tracing and prompt management in Langfuse, offline and online evaluations", "Deployed on AWS with CodeDeploy, then moved to free hosting with a password and a daily run limit"],
-    stack: ["Python", "LangGraph", "Guardrails", "Langfuse", "DeepEval", "Docker", "AWS"], links: [], demoOnRequest: true },
+    stack: ["Python", "LangGraph", "Guardrails", "Langfuse", "DeepEval", "Docker", "AWS"], links: [] },
   { name: "Expense agent", kind: "Personal project",
     summary: "Turns bank SMS messages into a monthly spending view and answers questions about it, with an Android app.",
     points: ["Regex parses first; the model only fills the gaps and explains the numbers", "Account and card digits are masked before any model call", "Pauses for my review when it is unsure of a category"],
@@ -1470,8 +1470,8 @@ VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
     <ul>${p.points.map(x => `<li>${x}</li>`).join("")}</ul>
     <div class="pills">${p.stack.map(x => `<span class="chip">${x}</span>`).join("")}</div>
     ${p.links.length ? `<div class="follow" style="margin-top:12px">${p.links.map(([l, u]) => `<a href="${u}"${u.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}>${l} ↗</a>`).join("")}</div>` : ""}
-    ${p.demoOnRequest ? `<p class="fine" style="flex:none;margin:12px 0 0"><strong>Want a live demo?</strong> Message me on LinkedIn and I'll send you the URL. It isn't public because every run is charged to my OpenAI API key.</p>
-    <div class="follow" style="margin-top:10px"><a href="${PROFILE.linkedin}" target="_blank" rel="noopener">Ask for a demo on LinkedIn ↗</a></div>` : ""}
+    <p class="fine" style="flex:none;margin:12px 0 0"><strong>Want a live demo?</strong> ${p.liveHere ? "It's the chat on this site, so you can try it now. For a walkthrough, message me on LinkedIn." : "Message me on LinkedIn and I'll send you the URL. It isn't public because every run is charged to my OpenAI API key."}</p>
+    <div class="follow" style="margin-top:10px"><a href="${PROFILE.linkedin}" target="_blank" rel="noopener">Ask for a demo on LinkedIn ↗</a></div>
   </div>`).join("")}</div>`;
 
 const CRUMBS = { leadership: "Leadership", ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
