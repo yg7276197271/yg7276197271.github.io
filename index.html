@@ -161,6 +161,7 @@ a { color: var(--accent); }
 .card h3 { font: 400 26px var(--serif); margin: 6px 0 8px; }
 .card p { color: var(--ink-2); font-size: 14px; margin: 0 0 14px; flex: 1; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.lede + .tags { margin-top: 16px; }
 .tags span { font: 500 11.5px var(--mono); border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 2px 8px; color: var(--ink-2); }
 .more-link { display: inline-block; margin-top: 22px; text-decoration: none; }
 
@@ -1482,6 +1483,7 @@ VIEWS.filters = () => `<a href="#/work/qualys" style="text-decoration:none;font-
   <div class="eyebrow" style="margin-top:18px">Case study · Qualys</div>
   <h1 class="view-title" style="font-size:38px">Asset filters: from about 8 seconds to under 300 ms.</h1>
   <p class="lede">I designed this and did all the development.</p>
+  ${caseTags(CASES.filters)}
   <div class="detail">
     <div class="block-h">The problem</div>
     <p>Users combined several filters to narrow down their assets. Each time, the database scanned millions of rows, so the results took about 8 seconds.</p>
@@ -1504,8 +1506,8 @@ VIEWS.filters = () => `<a href="#/work/qualys" style="text-decoration:none;font-
 /* Case studies. Work ones repeat only facts already published on the project pages, plus how the technique works in
    general. AI ones come from the projects' own code and test runs. Add nothing that has not been confirmed. */
 const CASES = {
-  filters: { co: "qualys", href: "#/filters", title: "Asset filters: from about 8 seconds to under 300 ms", result: "8 s → 300 ms", what: "filtered search" },
-  cache: { co: "qualys", title: "Read APIs: from about 450 ms to about 90 ms", result: "450 → 90 ms", what: "read API latency",
+  filters: { co: "qualys", tags: ["Kafka", "Redis", "Bitmap index", "Elasticsearch"], href: "#/filters", title: "Asset filters: from about 8 seconds to under 300 ms", result: "8 s → 300 ms", what: "filtered search" },
+  cache: { co: "qualys", tags: ["Spring cache", "Caffeine", "Redis"], title: "Read APIs: from about 450 ms to about 90 ms", result: "450 → 90 ms", what: "read API latency",
     lede: "A two-level cache, tuned for each type of data.",
     parts: [
       ["The problem", "<p>Read APIs on the platform took about 450 ms, and these were the read-heavy paths.</p>"],
@@ -1513,7 +1515,7 @@ const CASES = {
       ["Why two levels", "<p>Memory inside the service is the fastest place to read from, but a newly started copy begins empty. With Redis behind it, that copy can fill up from the shared cache instead of sending every request to the database.</p>"],
       ["The trade-off", "<p>Cached data can be slightly out of date. Reference data and user state don't age at the same speed, so one expiry time for everything would be wrong for one of them.</p>"]],
     outcome: "Read APIs went from about 450 ms to about 90 ms." },
-  payments: { co: "fis", title: "Payment messages that are safe to receive twice", result: "$25K a month", what: "of manual reconciliation removed",
+  payments: { co: "fis", tags: ["Kafka", "Idempotency", "Reconciliation"], title: "Payment messages that are safe to receive twice", result: "$25K a month", what: "of manual reconciliation removed",
     lede: "Idempotency keys and automatic reconciliation on Kafka. I designed the reconciliation as Technical Lead.",
     parts: [
       ["The problem", "<p>GETPAID is a receivables product, and its transaction messages travel over Kafka. Kafka can deliver the same message more than once. When the message moves money, a repeat matters. Reconciling by hand cost about $25K a month.</p>"],
@@ -1521,7 +1523,7 @@ const CASES = {
       ["Why not a Kafka setting?", "<p>Kafka's idempotent producer stops duplicates caused by the producer's own retries. It doesn't stop a consumer from receiving a message again, for example after a restart. That part has to be handled in the application.</p>"],
       ["The trade-off", "<p>Each message needs an extra check, and the record of applied keys has to be stored. For money, that is worth it.</p>"]],
     outcome: "About $25K a month of manual reconciliation was no longer needed." },
-  security: { co: "citi", title: "Closing a bank's security findings", result: "6 → 0", what: "secret audit findings",
+  security: { co: "citi", tags: ["Spring Security", "OAuth2 / JWT", "HashiCorp Vault"], title: "Closing a bank's security findings", result: "6 → 0", what: "secret audit findings",
     lede: "I owned security hardening for three banking microservices, working for Citibank through LTIMindtree.",
     parts: [
       ["The problem", "<p>The services had to pass the bank's security and penetration tests. There were 5 access-control findings, and 6 audit findings about secrets. Ten database credentials were hard-coded.</p>"],
@@ -1529,7 +1531,7 @@ const CASES = {
       ["Why a policy per service", "<p>Each service can read only the secrets it needs, so a problem in one doesn't expose the others. Changing a password also stops being a code release.</p>"],
       ["The trade-off", "<p>Services now depend on Vault for their credentials, so Vault itself has to be reliable.</p>"]],
     outcome: "All 5 access-control findings were closed, and secret audit findings went from 6 to 0." },
-  chatbot: { ai: true, title: "Testing my AI chatbot before visitors do", result: "25 → 30 of 30", what: "test questions passed",
+  chatbot: { ai: true, tags: ["LLM evals", "Guardrails", "LangGraph"], title: "Testing my AI chatbot before visitors do", result: "25 → 30 of 30", what: "test questions passed",
     lede: "How I found out my chatbot was wrong about me, and stopped it happening again.",
     parts: [
       ["The problem", "<p>The chatbot on this site sounded right, so I wrote 30 questions with known answers. It passed 25. It was telling visitors that I had no certifications, because it answered without looking them up.</p>"],
@@ -1538,22 +1540,41 @@ const CASES = {
       ["Does it work?", "<p>I removed my certifications from a copy on purpose. The tests failed it, as they should.</p>"],
       ["The trade-off", "<p>The question check adds about a second. The number check proves that a number was looked up, not that the whole sentence is true.</p>"]],
     outcome: "From 25 to 30 of 30 on the same questions. I fixed the chatbot using them, so it can still get other questions wrong." },
-  expenses: { ai: true, title: "An expense agent that doesn't guess about money", result: "Rules first", what: "AI only fills the gaps",
+  expenses: { ai: true, tags: ["LangGraph", "Structured output", "Human review"], title: "An expense agent that doesn't guess about money", result: "Rules first", what: "AI only fills the gaps",
     lede: "Turning bank SMS messages into a monthly spending view, without trusting a model with the numbers.",
     parts: [
       ["The problem", "<p>Bank messages are untidy, and every bank words them differently. A language model can read them, but it can also make up an amount, and the messages contain account numbers.</p>"],
       ["What I did", "<ol><li>Drop one-time passwords and promotions, and mask long numbers to their last 4 digits, before any model call.</li><li>Read each message with fixed patterns first. The model sees only what they can't read.</li><li>Reject the model's answer if the amount isn't written in the message. Those go to a list for me, and are never guessed.</li><li>Pause and ask me when it is unsure of a category. My answer becomes a rule, so it doesn't ask again.</li></ol>"],
       ["Why it works this way", "<p>Totals come from database queries. The model only puts them into words, so a fluent sentence can't change a figure.</p>"],
       ["The trade-off", "<p>Fixed patterns need upkeep when a bank changes its wording, and some messages wait for me. I prefer that to a wrong total.</p>"]],
-    outcome: "Amounts are read by rules or checked against the message, and never guessed." }
+    outcome: "Amounts are read by rules or checked against the message, and never guessed." },
+  guardrails: { ai: true, kind: "Course project", tags: ["AI security", "Guardrails AI", "Prompt injection"], title: "AI security: guardrails at every step an agent can be tricked", result: "16 of 16", what: "tricks caught by my own chatbot",
+    lede: "What a hiring agent taught me about AI security, and what I then built into my own chatbot.",
+    parts: [
+      ["The problem", "<p>A hiring agent reads resumes, scores people, drafts emails and deletes files. Someone can try to trick it with a request, or hide an instruction inside a resume. It can also do harm without an attacker, by judging people unfairly or deleting the wrong file.</p>"],
+      ["How the hiring agent is protected", "<p>I built this project by following an LLMOps course. It has a check at each step:</p><ol><li><b>Request:</b> stops attempts to switch off the rules, unrelated tasks, and screening by age, gender or family.</li><li><b>Documents:</b> each resume and job description is checked for hidden instructions.</li><li><b>Plan:</b> the plan is checked before it runs. It can't delete protected files, or more than two files.</li><li><b>Output:</b> email drafts are checked for personal details, and scores are worked out again.</li></ol>"],
+      ["What I built into my own chatbot", "<p>My chatbot only reads public data, so it needs fewer checks. One screens each question. Another removes any sentence with a number that was never looked up. I tested it with 16 tricks and unrelated requests, and 31 genuine questions.</p>"],
+      ["The trade-off", "<p>Each check adds time, and can block a genuine person. My chatbot caught all 16 tricks, but also blocked 1 of the 31 genuine questions. No set of checks catches everything, so what the agent is allowed to do matters most.</p>"]],
+    outcome: "My chatbot caught 16 of 16 tricks and unrelated requests, and let 30 of 31 genuine questions through." },
+  deepeval: { ai: true, kind: "Course project", tags: ["DeepEval", "LLM evals", "LLM as a judge"], title: "Testing an AI agent with DeepEval", result: "4 checks", what: "on every task, not just the final answer",
+    lede: "A good final answer can hide a bad plan or a wrong tool call. DeepEval helps check each part.",
+    parts: [
+      ["The problem", "<p>The hiring agent writes a plan, calls tools and then replies. Reading only the reply doesn't show whether it took the right steps, and its wording changes on every run.</p>"],
+      ["How it is tested", "<p>I built this project by following an LLMOps course. Each test task has a known correct result, and four scores:</p><ol><li><b>Task completion:</b> did it do what was asked? A second model judges this.</li><li><b>Plan quality:</b> was the plan correct for the files that exist?</li><li><b>Plan adherence:</b> was each step carried out as written?</li><li><b>Tool correctness:</b> were the right tools called, in the right order? Code decides this, with no model involved.</li></ol>"],
+      ["Why two judges are custom", "<p>DeepEval's own adherence check gives a low score for any extra action, so correct runs could fail. A custom judge asks one fair question per step instead. The judge also reads a shortened record of the run, because the full one is very long and repeats itself.</p>"],
+      ["What I ran", "<p>I ran 3 of the 9 test tasks, twice. All three were easy ones, and every check passed both times. Plan quality still moved from 1.00 to 0.90 with the same prompts, so one score on its own proves little.</p>"],
+      ["The trade-off", "<p>Every run costs money, because models do the work and the judging. My own chatbot uses a simpler test that I wrote without DeepEval, and it runs before each release.</p>"]],
+    outcome: "All 4 checks passed on the 3 easy tasks I ran. I haven't run the 6 harder ones." }
 };
+const caseTags = c => `<div class="tags">${c.tags.map(t => `<span>${t}</span>`).join("")}</div>`;
 const caseLinks = cases => cases.map(([id, c]) => `<a class="card" href="${c.href || `#/cases/${id}`}">
-    <div class="num"><span>${c.ai ? "Personal project" : PROJECTS[c.co].name}</span><span>↗</span></div>
-    <h3>${c.title}</h3><p><b>${c.result}</b> ${c.what}</p></a>`).join("");
+    <div class="num"><span>${c.ai ? c.kind || "Personal project" : PROJECTS[c.co].name}</span><span>↗</span></div>
+    <h3>${c.title}</h3><p><b>${c.result}</b> ${c.what}</p>${caseTags(c)}</a>`).join("");
 const caseView = c => `<a href="${c.ai ? "#/ai" : `#/work/${c.co}`}" style="text-decoration:none;font-size:13.5px">← ${c.ai ? "AI projects" : PROJECTS[c.co].name}</a>
-  <div class="eyebrow" style="margin-top:18px">Case study · ${c.ai ? "AI, personal project" : PROJECTS[c.co].name}</div>
+  <div class="eyebrow" style="margin-top:18px">Case study · ${c.ai ? `AI, ${(c.kind || "Personal project").toLowerCase()}` : PROJECTS[c.co].name}</div>
   <h1 class="view-title" style="font-size:38px">${c.title}.</h1>
   <p class="lede">${c.lede}</p>
+  ${caseTags(c)}
   <div class="detail">${c.parts.map(([h, body]) => `<div class="block-h">${h}</div>${body}`).join("")}
     <div class="block-h">The result</div>
     <div class="outcomes"><div class="outcome"><b>${c.result}</b><span>${c.outcome}</span></div></div></div>
