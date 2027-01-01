@@ -346,6 +346,23 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
 .ai-grid .card h3 { font-size: 23px; }
 .ai-grid .card ul { margin: 0 0 12px; padding-left: 18px; color: var(--ink-2); font-size: 14px; flex: 1; }
 .ai-grid .card .follow { margin-top: 0; }
+.steps { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 14px; }
+.steps summary { padding: 9px 14px; cursor: pointer; color: var(--ink-2); }
+.steps summary:hover { color: var(--accent); }
+.steps ol { margin: 0; padding: 0 14px 4px 34px; }
+.steps li { margin-bottom: 10px; overflow-wrap: anywhere; }
+.steps li small { display: block; color: var(--ink-3); font-size: 13px; }
+.steps > p { margin: 0; padding: 9px 14px; border-top: 1px solid var(--line); }
+.lead-row { display: grid; grid-template-columns: 200px 1fr; gap: 4px 24px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.lead-row > b { font: 600 24px/1.25 var(--serif); color: var(--accent); font-variant-numeric: tabular-nums; }
+.lead-row h3 { margin: 0 0 4px; font-size: 16px; }
+.lead-row p { margin: 0 0 4px; color: var(--ink-2); }
+@media (max-width: 760px) { .lead-row { grid-template-columns: 1fr; } }
+.know { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14.5px; }
+.know th, .know td { text-align: left; vertical-align: top; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--line); }
+.know thead th { color: var(--ink-3); font-weight: 500; font-size: 13px; }
+.know tbody th { font-weight: 600; width: 34%; }
+.know td { color: var(--ink-2); }
 </style>
 </head>
 <body>
@@ -358,6 +375,7 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
       <nav class="nav" id="nav">
         <a href="#/" data-view="agent"><span class="ico">✳</span> Ask my agent <span class="badge">GUIDE</span></a>
         <a href="#/work" data-view="work"><span class="ico">▦</span> Selected work <span class="badge" id="work-count"></span></a>
+        <a href="#/leadership" data-view="leadership"><span class="ico">⚑</span> Leadership</a>
         <a href="#/ai" data-view="ai"><span class="ico">✦</span> AI projects <span class="badge">NEW</span></a>
         <a href="#/lab" data-view="lab"><span class="ico">⚗</span> The lab <span class="badge" id="lab-count"></span></a>
         <a href="#/journey" data-view="journey"><span class="ico">⌁</span> The journey</a>
@@ -788,6 +806,24 @@ const AI_PROJECTS = [
     stack: ["Python", "LangGraph", "Streamlit", "SQLite", "Android"], links: [] }
 ];
 
+const AI_SKILLS = [  // topic, where it was used, optional link to try it
+  ["Agents and tool calling", "This site's chatbot chooses a tool for each question.", ["Ask it", "#/"]],
+  ["RAG", "The chatbot searches my portfolio and answers from the passages it finds.", ["Ask it", "#/"]],
+  ["Checking AI with code", "The pitch writer rejects a draft with any number my portfolio doesn't contain.", ["Try it", "#/fit"]],
+  ["MCP", "Your own AI assistant can connect to this portfolio.", ["Connect", "#/colophon"]],
+  ["Tracing", "Every chat reply here shows its real steps. The hiring assistant is traced in Langfuse."],
+  ["Guardrails", "Hiring assistant (course project): checks requests, documents and plans before acting on them."],
+  ["Evaluations", "Hiring assistant (course project): scores the quality of each plan and whether the agent followed it."],
+  ["Human approval", "Agent Hub (course patterns): pauses for a yes or no before a simulated order."]
+];
+
+const LEADERSHIP = [  // result, what it measures, what I did, project: all published on the project pages
+  ["24% → 10%", "Team attrition", "Structured mentorship and code-ownership rotation, run with HR.", "fis"],
+  ["6–8 weeks → under 4", "Onboarding time", "Coding standards, architecture docs and structured mentoring.", "qualys"],
+  ["74 → 90", "Customer satisfaction (CSAT)", "Mandatory design and code reviews, plus root-cause analysis.", "fis"],
+  ["8–10 → 2–3", "Late security findings per release", "Security review built into design and code review.", "qualys"]
+];
+
 const SKILL_EVIDENCE = {
   "java": ["qualys", "fis", "tcs"], "spring": ["qualys", "citi"], "spring boot": ["qualys", "citi"], "microservices": ["qualys", "citi"],
   "kafka": ["qualys", "fis"], "redis": ["qualys"], "caching": ["qualys"], "elasticsearch": ["qualys"], "react": ["qualys"],
@@ -1039,15 +1075,43 @@ const md = s => {
   return html + (inList ? "</ul>" : "");
 };
 
+/* "See how I answered this": only what the server recorded for this reply. */
+const TOOL_STEPS = {
+  search_portfolio: ["Searched my portfolio", "RAG: it finds the closest passages first, then answers from them."],
+  get_career_overview: ["Read my full career overview", "A fixed tool, so a broad question never misses an employer."],
+  get_ai_projects: ["Read my AI projects", "A fixed tool, so course work is always labelled as course work."],
+  get_lab_overview: ["Read my system design list", "A fixed tool that says which designs I can defend and which are study notes."],
+  get_building_blocks: ["Checked what I have used in production", "A fixed tool that separates production use from study."],
+  match_job_description: ["Compared the job description", "Code finds the matches and gaps. The model only explains them."],
+  get_contact_details: ["Looked up my contact details", "A fixed tool with public details only."]
+};
+const stepsHtml = (s, open) => {
+  const tools = Array.isArray(s.tools) ? s.tools : [];
+  const item = t => {
+    const [title, why] = TOOL_STEPS[t.tool] || ["Used a tool", "The agent asked for more information before answering."];
+    if (!t.ok) return `<li><b>${title}</b><small>This step failed, so the answer doesn't use it.</small></li>`;
+    const sources = (t.sources || []).filter(x => /^#\/[\w\/-]*$/.test(x.link)).map(x => `<a href="${x.link}">${esc(x.title)}</a>`).join(", ");
+    return `<li><b>${title}</b>${t.query ? ` for “${esc(t.query)}”` : ""}<small>${why}</small>${t.passages ? `<small>Found ${Number(t.passages)} passages, including: ${sources}</small>` : ""}</li>`;
+  };
+  const cost = typeof s.cost_usd !== "number" ? "" : s.cost_usd < 0.001 ? " · under $0.001 (estimate)" : ` · about $${s.cost_usd.toFixed(3)} (estimate)`;
+  return `<details class="steps"${open ? " open" : ""}><summary>See how I answered this</summary><ol>
+    ${tools.length ? `<li><b>Chose what to look up</b><small>The model read the question and picked from ${Object.keys(TOOL_STEPS).length} tools.</small></li>${tools.map(item).join("")}`
+      : `<li><b>Used no tools</b><small>The model replied from its instructions and this conversation.</small></li>`}
+    <li><b>Wrote the answer</b><small>Its instructions are to use only my published experience. It can still make mistakes.</small></li></ol>
+    <p class="fine">${Number(s.seconds).toFixed(1)} s${s.tokens ? ` · ${Number(s.tokens).toLocaleString("en")} tokens` : ""}${cost}</p></details>`;
+};
+
 const askAgent = async (text, shown = text) => {
   if (location.hash && location.hash !== "#/") location.hash = "#/";
   $("hero").hidden = true;
   addMessage("you", `<p>${esc(shown)}</p>`);
   document.querySelectorAll("#thread .follow.fq").forEach(n => n.remove());
   const body = addMessage("bot", `<div class="typing"><span></span><span></span><span></span></div>`).querySelector(".bubble");
-  let answer = "", got = false, chips = [], runId = "", rated = "";
+  let answer = "", got = false, chips = [], runId = "", rated = "", steps = null;
   const paint = status => {
+    const open = !!body.querySelector(".steps")?.open;  // keep it open when the reply is redrawn
     body.innerHTML = `<div class="who">Yogesh's agent</div>${answer ? md(answer) : `<div class="typing"><span></span><span></span><span></span></div>`}${status ? `<p class="fine">${esc(status)}…</p>` : ""}`
+      + (steps ? stepsHtml(steps, open) : "")
       + (runId ? `<div class="rate">${rated ? `<span class="fine">Thanks for the feedback.</span>`
         : `<span class="fine">Was this helpful?</span><button data-rate="up" aria-label="Helpful">👍</button><button data-rate="down" aria-label="Not helpful">👎</button>`}</div>` : "")
       + (chips.length ? `<div class="follow fq">${chips.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "");
@@ -1081,6 +1145,7 @@ const askAgent = async (text, shown = text) => {
         const d = JSON.parse(data);
         if (ev === "tool") paint(d.label);
         else if (ev === "token") { answer += d.text; got = true; paint(); }
+        else if (ev === "steps") { steps = d; paint(); }
         else if (ev === "extras") {
           chips = (d.followups || []).filter(q => typeof q === "string").slice(0, 3);
           if (d.spotlight && PROJECTS[d.spotlight]) setSpotlight(d.spotlight);
@@ -1126,6 +1191,20 @@ const VIEWS = {
         <div class="tags">${p.stack.slice(0, 3).map(s => `<span>${s}</span>`).join("")}</div>
       </a>`).join("")}</div>
     <a class="more-link" href="#/journey">Read the full career journey ↗</a>`,
+
+  leadership: () => `<div class="eyebrow">Leadership / people and standards</div>
+    <h1 class="view-title">I raise the floor<br><em>for the whole team.</em></h1>
+    <p class="lede">What I changed in the teams I led, and the results.</p>
+    <div>${LEADERSHIP.map(([result, what, how, k]) => `
+      <div class="lead-row"><b>${result}</b><div><h3>${what}</h3><p>${how}</p><a href="#/work/${k}">${PROJECTS[k].name} ↗</a></div></div>`).join("")}</div>
+    <h2 class="section-h">Where I have led</h2>
+    ${["qualys", "fis"].map(k => `<div class="gap-box" style="margin-top:10px"><b>${PROJECTS[k].name}</b>
+      <div class="fine">${PROJECTS[k].role} · ${PROJECTS[k].period}</div><p style="margin:6px 0 0;color:var(--ink-2)">${PROJECTS[k].contribution}</p></div>`).join("")}
+    <h2 class="section-h">What I learned</h2>
+    <ul style="color:var(--ink-2)">${["security-shift-left", "onboarding"].map(id => NOTES.find(n => n.id === id)).map(n => `<li><a href="#/notes/${n.id}">${n.title}</a></li>`).join("")}</ul>
+    <h2 class="section-h">Recognition</h2>
+    <p style="color:var(--ink-2)">Star Performer Award, FIS 2023 · Employee of the Month, FIS 2022</p>
+    ${follow(["Compare me with your role", "#/fit"], ["See the work", "#/work"])}`,
 
   journey: () => `<div class="eyebrow">The journey / 2014 — present</div>
     <h1 class="view-title">Built one system<br>at a time.</h1>
@@ -1367,14 +1446,18 @@ const setSpotlight = key => {
 VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
   <h1 class="view-title">Agents I have <em>built.</em></h1>
   <p class="lede">${AI_NOTE}</p>
-  <div class="grid ai-grid" style="margin-top:20px">${AI_PROJECTS.map(p => `<div class="card">
+  <h2 class="section-h">What I know, and where I used it</h2>
+  <table class="know"><thead><tr><th scope="col">Topic</th><th scope="col">Where I used it</th></tr></thead><tbody>${AI_SKILLS.map(([t, d, l]) =>
+    `<tr><th scope="row">${t}</th><td>${d}${l ? ` <a href="${l[1]}">${l[0]} ↗</a>` : ""}</td></tr>`).join("")}</tbody></table>
+  <h2 class="section-h">The projects</h2>
+  <div class="grid ai-grid">${AI_PROJECTS.map(p => `<div class="card">
     <span class="domain">${p.kind}</span><h3>${p.name}</h3><p style="flex:none">${p.summary}</p>
     <ul>${p.points.map(x => `<li>${x}</li>`).join("")}</ul>
     <div class="pills">${p.stack.map(x => `<span class="chip">${x}</span>`).join("")}</div>
     ${p.links.length ? `<div class="follow" style="margin-top:12px">${p.links.map(([l, u]) => `<a href="${u}"${u.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}>${l} ↗</a>`).join("")}</div>` : ""}
   </div>`).join("")}</div>`;
 
-const CRUMBS = { ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
+const CRUMBS = { leadership: "Leadership", ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
 const route = () => {
   const [, view = "", arg] = location.hash.split("/");
   if (view === "resume") { location.hash = "#/"; window.open("Yogesh_Joshi_Resume_public.pdf", "_blank"); return; }
