@@ -331,6 +331,12 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
   .starters, .grid { grid-template-columns: 1fr; }
   .foot { flex-direction: column; align-items: center; gap: 4px; }
 }
+.quick { margin: 24px 0; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.quick b { display: block; font: 600 19px var(--serif); margin: 8px 0 2px; }
+.quick p { margin: 0; color: var(--ink-2); font-size: 14px; }
+.ai-grid .card h3 { font-size: 23px; }
+.ai-grid .card ul { margin: 0 0 12px; padding-left: 18px; color: var(--ink-2); font-size: 14px; flex: 1; }
+.ai-grid .card .follow { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -343,6 +349,7 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
       <nav class="nav" id="nav">
         <a href="#/" data-view="agent"><span class="ico">✳</span> Ask my agent <span class="badge">GUIDE</span></a>
         <a href="#/work" data-view="work"><span class="ico">▦</span> Selected work <span class="badge" id="work-count"></span></a>
+        <a href="#/ai" data-view="ai"><span class="ico">✦</span> AI projects <span class="badge">NEW</span></a>
         <a href="#/lab" data-view="lab"><span class="ico">⚗</span> The lab <span class="badge" id="lab-count"></span></a>
         <a href="#/journey" data-view="journey"><span class="ico">⌁</span> The journey</a>
         <a href="#/fit" data-view="fit"><span class="ico">◎</span> Job fit explorer</a>
@@ -403,10 +410,17 @@ textarea.jd:focus { outline: 2px solid var(--accent-soft); border-color: var(--a
                 <small>Ask questions · see systems</small>
               </div>
             </div>
-            <div class="stats">
-              <div class="stat"><b>11+ years</b><span>Enterprise Java, end to end</span></div>
-              <div class="stat"><b>Kafka &amp; Cloud</b><span>From APIs to architecture</span></div>
-              <div class="stat"><b>Fintech scale</b><span>Banking. Payments. Security.</span></div>
+            <div class="quick">
+              <div class="eyebrow">30-second view</div>
+              <b>Lead Java Developer · 11+ years · Pune, India</b>
+              <p>Java · Spring Boot · Kafka · Microservices · AWS</p>
+              <p>Banking, payments and security products. Also building AI agents with Python and LangGraph.</p>
+              <div class="follow">
+                <a href="Yogesh_Joshi_Resume_public.pdf" target="_blank" rel="noopener">Résumé ↓</a>
+                <a href="https://www.linkedin.com/in/yogeshjoshisoftwareengineer" target="_blank" rel="noopener">LinkedIn ↗</a>
+                <a href="mailto:yogesh.joshi1024@gmail.com">Email ↗</a>
+                <a href="#/ai">AI projects ↗</a>
+              </div>
             </div>
             <div class="agent-card">
               <div class="agent-head"><span class="spark">✳</span> Yogesh's agent <small>Your exploration partner</small></div>
@@ -744,6 +758,27 @@ const DSA = {
   ]
 };
 
+/* AI work. These are personal and course projects, never to be presented as job experience. */
+const AI_NOTE = "Personal and course projects, built outside my job. Not production work experience.";
+const AI_PROJECTS = [
+  { name: "Portfolio agent", kind: "Personal project · live on this site",
+    summary: "The chat, job-fit scorecard and pitch writer on this portfolio.",
+    points: ["LangGraph agent that answers only from my published experience, using FAISS retrieval", "Pitch writer with a draft, review and rewrite loop, checked by code", "MCP server, rate limits, LangSmith tracing and visitor feedback"],
+    stack: ["Python", "LangGraph", "FastAPI", "FAISS", "MCP"], links: [["Ask it a question", "#/"], ["Code", "https://github.com/yg7276197271/yogesh-portfolio-agent"]] },
+  { name: "Agent Hub", kind: "Learning project · course patterns",
+    summary: "Eight small LangGraph agents behind one Streamlit app, each showing one pattern from my course notebooks.",
+    points: ["RAG over a PDF, tool calling and MCP tools", "Parallel reviewers, routing and an evaluate-and-improve loop", "Human approval before an action, with usage limits on every run"],
+    stack: ["Python", "LangGraph", "Streamlit", "Postgres"], links: [["Code", "https://github.com/yg7276197271/agent-hub"]] },
+  { name: "Hiring assistant agent", kind: "Course project · deployed and operated by me",
+    summary: "An agent that screens resumes against a job description and drafts emails. Built by following an LLMOps course.",
+    points: ["Plan-and-execute agent with guardrails on its actions", "Tracing and prompt management in Langfuse, offline and online evaluations", "Deployed on AWS with CodeDeploy, then moved to free hosting with a password and a daily run limit"],
+    stack: ["Python", "LangGraph", "Guardrails", "Langfuse", "DeepEval", "Docker", "AWS"], links: [] },
+  { name: "Expense agent", kind: "Personal project",
+    summary: "Turns bank SMS messages into a monthly spending view and answers questions about it, with an Android app.",
+    points: ["Regex parses first; the model only fills the gaps and explains the numbers", "Account and card digits are masked before any model call", "Pauses for my review when it is unsure of a category"],
+    stack: ["Python", "LangGraph", "Streamlit", "SQLite", "Android"], links: [] }
+];
+
 const SKILL_EVIDENCE = {
   "java": ["qualys", "fis", "tcs"], "spring": ["qualys", "citi"], "spring boot": ["qualys", "citi"], "microservices": ["qualys", "citi"],
   "kafka": ["qualys", "fis"], "redis": ["qualys"], "caching": ["qualys"], "elasticsearch": ["qualys"], "react": ["qualys"],
@@ -755,13 +790,16 @@ const SKILL_EVIDENCE = {
   "full stack": ["qualys", "citi"], "hibernate": [], "jpa": [], "elk": [], "ec2": [], "azure": [], "agile": [], "safe": [],
   "system design": ["lab:payment", "lab:ticketing", "lab:whatsapp", "lab:rides"], "low level design": ["lab"], "lld": ["lab"], "design patterns": ["lab"],
   "data structures": ["lab"], "algorithms": ["lab"], "websocket": ["lab:whatsapp"], "websockets": ["lab:whatsapp"], "sse": ["lab:livecomments"], "cdn": ["lab:youtube", "lab:instagram"],
-  "junit": ["lab"], "mockito": ["lab"], "circuit breaker": ["lab"], "resilience4j": ["lab"], "multithreading": ["lab"], "concurrency": ["lab"]
+  "junit": ["lab"], "mockito": ["lab"], "circuit breaker": ["lab"], "resilience4j": ["lab"], "multithreading": ["lab"], "concurrency": ["lab"],
+  "python": ["ai"], "langchain": ["ai"], "langgraph": ["ai"], "rag": ["ai"], "llm": ["ai"], "llms": ["ai"], "genai": ["ai"], "generative ai": ["ai"],
+  "agentic": ["ai"], "guardrails": ["ai"], "langfuse": ["ai"], "langsmith": ["ai"], "deepeval": ["ai"], "mcp": ["ai"], "faiss": ["ai"], "fastapi": ["ai"], "streamlit": ["ai"]
 };
-const OTHER_TECH = ["graphql", "terraform", "golang", "python", "kotlin", "node.js", "mongodb", "postgresql", "gcp", "rabbitmq",
+const OTHER_TECH = ["graphql", "terraform", "golang", "kotlin", "node.js", "mongodb", "postgresql", "gcp", "rabbitmq",
   "cassandra", "scala", "rust", "c#", ".net", "vue", "snowflake", "spark", "airflow", "kubernetes operators", "istio", "datadog", "splunk"];
 const SKILL_LABEL = { "ci/cd": "CI/CD", "aws": "AWS", "s3": "S3", "jwt": "JWT", "sql": "SQL", "rest": "REST APIs", "elk": "ELK", "ec2": "EC2", "safe": "SAFe", "jpa": "JPA", "oauth2": "OAuth2",
   "graphql": "GraphQL", "gcp": "GCP", "mongodb": "MongoDB", "postgresql": "PostgreSQL", "node.js": "Node.js", "c#": "C#", ".net": ".NET", "rabbitmq": "RabbitMQ",
-  "cdn": "CDN", "sse": "SSE", "junit": "JUnit", "websocket": "WebSocket", "websockets": "WebSockets", "lld": "LLD", "resilience4j": "Resilience4j" };
+  "cdn": "CDN", "sse": "SSE", "junit": "JUnit", "websocket": "WebSocket", "websockets": "WebSockets", "lld": "LLD", "resilience4j": "Resilience4j",
+  "langchain": "LangChain", "langgraph": "LangGraph", "rag": "RAG", "llm": "LLM", "llms": "LLMs", "genai": "GenAI", "generative ai": "Generative AI", "agentic": "Agentic AI", "langfuse": "Langfuse", "langsmith": "LangSmith", "deepeval": "DeepEval", "mcp": "MCP", "faiss": "FAISS", "fastapi": "FastAPI" };
 
 /* Building blocks: t = "prod" (used in production work) or "study" (studied, not used in production). */
 const BLOCKS = [
@@ -881,6 +919,9 @@ ANSWERS.lab = () => {
     </ul>
     ${follow(...deep.map(([k, d]) => [d.name, `#/lab/${k}`]), ["Open the lab", "#/lab"])}`;
 };
+ANSWERS.ai = () => `<p>Besides my Java work I build AI agents. ${AI_NOTE}</p>
+    <ul>${AI_PROJECTS.map(p => `<li><b>${p.name}:</b> ${p.summary}</li>`).join("")}</ul>
+    ${follow(["See the AI projects", "#/ai"])}`;
 ANSWERS.dsa = () => `<p>I've coded <span class="metric">${DSA.solved} problems</span> in Java, following Striver's sheets pattern by pattern:</p>
     <ul>${DSA.breakdown.map(([t, d]) => `<li><b>${t}:</b> ${d}</li>`).join("")}</ul>
     <p>For DP I write each problem three ways, recursion, then memoization, then tabulation, so I can explain where the speed-up comes from.</p>
@@ -914,6 +955,7 @@ const INTENTS = [
   ["hld-livecomments", /live.?comment/],
   ["hld-rides", /uber|\bride\b|\brides\b|ride.?hail|driver|geospatial/],
   ["hld-payment", /stripe|design (a |your )?payment|payment (system|gateway) design/],
+  ["ai", /\bai\b|\bllms?\b|genai|generative|agentic|langgraph|langchain|\brag\b|python/],
   ["dsa", /dsa|leetcode|striver|algorithm|data structure|problem solving/],
   ["lab", /system design|\bhld\b|\blld\b|low.level|design pattern|learning|studying|hello interview|\blab\b|side project/],
   ["caching", /cache|caching|caffeine|redis|latency/],
@@ -929,7 +971,7 @@ const INTENTS = [
   ["fis", /\bfis\b|getpaid|lambda|invoice|serverless/], ["tcs", /\btcs\b|tata|neft|imps|settlement|payment/],
   ["work", /work|project|experience|built/], ["intro", /intro|who|about|yourself|summary/]
 ];
-const LABELS = { intro: "Give me a 60-second introduction.", work: "Show me your selected work.", journey: "Walk me through the career journey.",
+const LABELS = { ai: "Tell me about your AI projects.", intro: "Give me a 60-second introduction.", work: "Show me your selected work.", journey: "Walk me through the career journey.",
   architecture: "How do you think about architecture?", caching: "Tell me about the caching work.", kafka: "How do you use Kafka?",
   search: "How did you make search fast?", certs: "What certifications do you hold?", awards: "Any awards or recommendations?",
   skills: "What is your tech stack?", leadership: "How do you lead teams?", contact: "How can I get in touch?",
@@ -1242,6 +1284,7 @@ const matchJobDescription = raw => {
   const evidence = s => {
     const ps = SKILL_EVIDENCE[s];
     const link = k => {
+      if (k === "ai") return `<a href="#/ai">AI projects (personal and course)</a>`;
       if (k === "lab") return `<a href="#/lab">The lab</a>`;
       if (k.startsWith("lab:")) return `<a href="#/lab/${k.slice(4)}">${HLD[k.slice(4)].name} design</a>`;
       return `<a href="#/work/${k}">${PROJECTS[k].name}</a>`;
@@ -1312,7 +1355,17 @@ const setSpotlight = key => {
 };
 
 /* ---------- Router ---------- */
-const CRUMBS = { agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
+VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
+  <h1 class="view-title">Agents I have <em>built.</em></h1>
+  <p class="lede">${AI_NOTE}</p>
+  <div class="grid ai-grid" style="margin-top:20px">${AI_PROJECTS.map(p => `<div class="card">
+    <span class="domain">${p.kind}</span><h3>${p.name}</h3><p style="flex:none">${p.summary}</p>
+    <ul>${p.points.map(x => `<li>${x}</li>`).join("")}</ul>
+    <div class="pills">${p.stack.map(x => `<span class="chip">${x}</span>`).join("")}</div>
+    ${p.links.length ? `<div class="follow" style="margin-top:12px">${p.links.map(([l, u]) => `<a href="${u}"${u.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}>${l} ↗</a>`).join("")}</div>` : ""}
+  </div>`).join("")}</div>`;
+
+const CRUMBS = { ai: "AI projects", agent: "A conversation with my work", work: "Selected work", lab: "The lab", journey: "The journey", fit: "Job fit explorer", notes: "Engineering notes", colophon: "Built with intention" };
 const route = () => {
   const [, view = "", arg] = location.hash.split("/");
   if (view === "resume") { location.hash = "#/"; window.open("Yogesh_Joshi_Resume_public.pdf", "_blank"); return; }
