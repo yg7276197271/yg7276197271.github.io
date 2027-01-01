@@ -791,7 +791,7 @@ const AI_NOTE = "Personal and course projects, built outside my job. Not product
 const AI_PROJECTS = [
   { name: "Portfolio agent", kind: "Personal project · live on this site",
     summary: "The chat, job-fit scorecard and pitch writer on this portfolio.",
-    points: ["LangGraph agent that answers only from my published experience, using FAISS retrieval", "Pitch writer with a draft, review and rewrite loop, checked by code", "MCP server, rate limits, LangSmith tracing and visitor feedback"],
+    points: ["LangGraph agent that answers only from my published experience, using FAISS retrieval", "Pitch writer where the model picks results and code copies them word for word", "MCP server, rate limits, LangSmith tracing and visitor feedback"],
     stack: ["Python", "LangGraph", "FastAPI", "FAISS", "MCP"], links: [["Ask it a question", "#/"]], liveHere: true },
   { name: "Agent Hub", kind: "Learning project · course patterns",
     summary: "Eight small LangGraph agents behind one Streamlit app, each showing one pattern from my course notebooks.",
@@ -810,11 +810,11 @@ const AI_PROJECTS = [
 const AI_SKILLS = [  // topic, where it was used, optional link to try it
   ["Agents and tool calling", "This site's chatbot chooses a tool for each question.", ["Ask it", "#/"]],
   ["RAG", "The chatbot searches my portfolio and answers from the passages it finds.", ["Ask it", "#/"]],
-  ["Checking AI with code", "The pitch writer rejects a draft with any number my portfolio doesn't contain.", ["Try it", "#/fit"]],
+  ["Checking AI with code", "In the pitch writer, the model only picks results. Code copies each one word for word from my portfolio.", ["Try it", "#/fit"]],
   ["MCP", "Your own AI assistant can connect to this portfolio.", ["Connect", "#/colophon"]],
   ["Tracing", "Every chat reply here shows its real steps. The hiring assistant is traced in Langfuse."],
   ["Guardrails", "This chatbot screens each question and checks every number in its answer. The hiring assistant (course project) also checks documents and plans."],
-  ["Evaluations", "This chatbot is tested on 30 questions before each release. The hiring assistant (course project) is scored on its plans."],
+  ["Evaluations", "This chatbot is tested on 41 questions before each release. The hiring assistant (course project) is scored on its plans."],
   ["Human approval", "Agent Hub (course patterns): pauses for a yes or no before a simulated order."]
 ];
 
@@ -825,8 +825,8 @@ const LEADERSHIP = [  // result, what it measures, what I did, project: all publ
   ["8–10 → 2–3", "Late security findings per release", "Security review built into design and code review.", "qualys"]
 ];
 
-/* From the "Test" run on GitHub for this date. Update both together. */
-const CHATBOT_EVAL = { passed: 30, total: 30, date: "1 January 2027", first: 25 };
+/* From the "Test" run on GitHub for this date. The total is also written in AI_SKILLS and the chatbot case study. */
+const CHATBOT_EVAL = { passed: 41, total: 41, date: "1 January 2027", first: "25 of 30" };
 
 const SKILL_EVIDENCE = {
   "java": ["qualys", "fis", "tcs"], "spring": ["qualys", "citi"], "spring boot": ["qualys", "citi"], "microservices": ["qualys", "citi"],
@@ -845,7 +845,7 @@ const SKILL_EVIDENCE = {
 };
 const OTHER_TECH = ["graphql", "terraform", "golang", "kotlin", "node.js", "mongodb", "postgresql", "gcp", "rabbitmq",
   "cassandra", "scala", "rust", "c#", ".net", "vue", "snowflake", "spark", "airflow", "kubernetes operators", "istio", "datadog", "splunk"];
-const SKILL_LABEL = { "ci/cd": "CI/CD", "aws": "AWS", "s3": "S3", "jwt": "JWT", "sql": "SQL", "rest": "REST APIs", "elk": "ELK", "ec2": "EC2", "safe": "SAFe", "jpa": "JPA", "oauth2": "OAuth2",
+const SKILL_LABEL = { "ci/cd": "CI/CD", "aws": "AWS", "s3": "S3", "jwt": "JWT", "sql": "SQL", "sql server": "SQL Server", "rest": "REST APIs", "elk": "ELK", "ec2": "EC2", "safe": "SAFe", "jpa": "JPA", "oauth2": "OAuth2",
   "graphql": "GraphQL", "gcp": "GCP", "mongodb": "MongoDB", "postgresql": "PostgreSQL", "node.js": "Node.js", "c#": "C#", ".net": ".NET", "rabbitmq": "RabbitMQ",
   "cdn": "CDN", "sse": "SSE", "junit": "JUnit", "websocket": "WebSocket", "websockets": "WebSockets", "lld": "LLD", "resilience4j": "Resilience4j",
   "langchain": "LangChain", "langgraph": "LangGraph", "rag": "RAG", "llm": "LLM", "llms": "LLMs", "genai": "GenAI", "generative ai": "Generative AI", "agentic": "Agentic AI", "langfuse": "Langfuse", "langsmith": "LangSmith", "deepeval": "DeepEval", "mcp": "MCP", "faiss": "FAISS", "fastapi": "FastAPI" };
@@ -1422,8 +1422,8 @@ const pitchCard = r => `<div class="pitch">
   <div class="pitch-text">${esc(r.pitch || "")}</div>
   <div class="follow"><button data-copy-text="${esc(r.pitch || "")}">Copy the pitch</button></div>
   <p class="fine">${r.verified
-    ? `Drafted, then checked by code against my published portfolio${r.drafts > 1 ? ` (rewritten ${r.drafts - 1} time${r.drafts > 2 ? "s" : ""} to pass)` : ""}: every number appears there, and technologies it does not document are labelled as such.`
-    : "A drafted version did not pass the checks against my portfolio, so this is a plain summary built only from the keyword comparison."}
+    ? "AI picked these results for the role. Code copied each one word for word from my portfolio, and labelled the technologies it doesn't document."
+    : "The AI's picks did not pass the checks, so this is a plain summary built only from the keyword comparison."}
     A starting point to edit, not a hiring decision.</p>
 </div>`;
 
@@ -1463,8 +1463,8 @@ VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
   <h2 class="section-h">How I test this chatbot</h2>
   <div class="gap-box"><b>${CHATBOT_EVAL.passed} of ${CHATBOT_EVAL.total} test questions passed</b>
     <div class="fine">${CHATBOT_EVAL.date} · facts, honesty, safety and job matching</div>
-    <p style="margin:10px 0 0;color:var(--ink-2)">The first run scored ${CHATBOT_EVAL.first}. It showed the chatbot telling visitors I had no certifications, because it answered without looking them up. I fixed that and the other mistakes it found. A new version now goes live only if these tests pass.</p>
-    <p style="margin:10px 0 0;color:var(--ink-2)"><strong>What the score doesn't show:</strong> AI answers vary, and some repeat runs scored 29. I wrote the questions myself, and fixed the chatbot using them. It can still get other questions wrong.</p>
+    <p style="margin:10px 0 0;color:var(--ink-2)">The first run scored ${CHATBOT_EVAL.first}. It showed the chatbot telling visitors I had no certifications, because it answered without looking them up. I fixed that and the other mistakes it found, then added 11 questions about my case studies. A new version now goes live only if these tests pass.</p>
+    <p style="margin:10px 0 0;color:var(--ink-2)"><strong>What the score doesn't show:</strong> AI answers vary, so some runs miss a question and pass it when asked again. I wrote the questions myself, and fixed the chatbot using them. It can still get other questions wrong.</p>
   </div>
   <h2 class="section-h">Case studies</h2>
   <div class="follow" style="margin-top:8px">${Object.entries(CASES).filter(([, c]) => c.ai).map(([id, c]) => `<a href="#/cases/${id}">${c.title} ↗</a>`).join("")}</div>
@@ -1539,7 +1539,7 @@ const CASES = {
       ["What went wrong", "<p>My first question check blocked 6 of 20 genuine questions. Blocking a recruiter is worse than answering an odd question, so I added a rule in code that overrules the model when a question is clearly about me. I now test both directions: tricks caught, and real questions let through.</p>"],
       ["Does it work?", "<p>I removed my certifications from a copy on purpose. The tests failed it, as they should.</p>"],
       ["The trade-off", "<p>The question check adds about a second. The number check proves that a number was looked up, not that the whole sentence is true.</p>"]],
-    outcome: "From 25 to 30 of 30 on the same questions. I fixed the chatbot using them, so it can still get other questions wrong." },
+    outcome: "From 25 to 30 of 30 on the same questions. The test has since grown to 41. I fixed the chatbot using them, so it can still get other questions wrong." },
   expenses: { ai: true, tags: ["LangGraph", "Structured output", "Human review"], title: "An expense agent that doesn't guess about money", result: "Rules first", what: "AI only fills the gaps",
     lede: "Turning bank SMS messages into a monthly spending view, without trusting a model with the numbers.",
     parts: [
