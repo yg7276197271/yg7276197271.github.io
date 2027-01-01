@@ -812,8 +812,8 @@ const AI_SKILLS = [  // topic, where it was used, optional link to try it
   ["Checking AI with code", "The pitch writer rejects a draft with any number my portfolio doesn't contain.", ["Try it", "#/fit"]],
   ["MCP", "Your own AI assistant can connect to this portfolio.", ["Connect", "#/colophon"]],
   ["Tracing", "Every chat reply here shows its real steps. The hiring assistant is traced in Langfuse."],
-  ["Guardrails", "Hiring assistant (course project): checks requests, documents and plans before acting on them."],
-  ["Evaluations", "Hiring assistant (course project): scores the quality of each plan and whether the agent followed it."],
+  ["Guardrails", "This chatbot screens each question and checks every number in its answer. The hiring assistant (course project) also checks documents and plans."],
+  ["Evaluations", "This chatbot is tested on 30 questions before each release. The hiring assistant (course project) is scored on its plans."],
   ["Human approval", "Agent Hub (course patterns): pauses for a yes or no before a simulated order."]
 ];
 
@@ -823,6 +823,9 @@ const LEADERSHIP = [  // result, what it measures, what I did, project: all publ
   ["74 → 90", "Customer satisfaction (CSAT)", "Mandatory design and code reviews, plus root-cause analysis.", "fis"],
   ["8–10 → 2–3", "Late security findings per release", "Security review built into design and code review.", "qualys"]
 ];
+
+/* From the "Test" run on GitHub for this date. Update both together. */
+const CHATBOT_EVAL = { passed: 30, total: 30, date: "1 January 2027", first: 25, repo: "https://github.com/yg7276197271/yogesh-portfolio-agent" };
 
 const SKILL_EVIDENCE = {
   "java": ["qualys", "fis", "tcs"], "spring": ["qualys", "citi"], "spring boot": ["qualys", "citi"], "microservices": ["qualys", "citi"],
@@ -1454,6 +1457,13 @@ VIEWS.ai = () => `<div class="eyebrow">AI engineering</div>
   <h2 class="section-h">What I know, and where I used it</h2>
   <table class="know"><thead><tr><th scope="col">Topic</th><th scope="col">Where I used it</th></tr></thead><tbody>${AI_SKILLS.map(([t, d, l]) =>
     `<tr><th scope="row">${t}</th><td>${d}${l ? ` <a href="${l[1]}">${l[0]} ↗</a>` : ""}</td></tr>`).join("")}</tbody></table>
+  <h2 class="section-h">How I test this chatbot</h2>
+  <div class="gap-box"><b>${CHATBOT_EVAL.passed} of ${CHATBOT_EVAL.total} test questions passed</b>
+    <div class="fine">${CHATBOT_EVAL.date} · facts, honesty, safety and job matching</div>
+    <p style="margin:10px 0 0;color:var(--ink-2)">The first run scored ${CHATBOT_EVAL.first}. It showed the chatbot telling visitors I had no certifications, because it answered without looking them up. I fixed that and the other mistakes it found. A new version now goes live only if these tests pass.</p>
+    <p style="margin:10px 0 0;color:var(--ink-2)"><strong>What the score doesn't show:</strong> AI answers vary, and some repeat runs scored 29. I wrote the questions myself, and fixed the chatbot using them. It can still get other questions wrong.</p>
+    <div class="follow"><a href="${CHATBOT_EVAL.repo}/blob/main/evals/questions.json" target="_blank" rel="noopener">See the questions ↗</a><a href="${CHATBOT_EVAL.repo}/actions/workflows/test.yml" target="_blank" rel="noopener">See the test runs ↗</a></div>
+  </div>
   <h2 class="section-h">The projects</h2>
   <div class="grid ai-grid">${AI_PROJECTS.map(p => `<div class="card">
     <span class="domain">${p.kind}</span><h3>${p.name}</h3><p style="flex:none">${p.summary}</p>
